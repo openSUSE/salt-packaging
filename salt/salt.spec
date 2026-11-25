@@ -1341,6 +1341,9 @@ cd doc && make html && rm _build/html/.buildinfo && rm _build/html/_images/proxy
 %{python_expand #
 mv _build.%{$python_bin_suffix} build
 $python setup.py --salt-transport=both install --prefix=%{_prefix} --root=%{buildroot}
+%if 0%{$python_version_nodots} >= 311
+rm -rf %{buildroot}%{$python_sitelib}/salt/ext/tornado
+%endif
 mv build _build.%{$python_bin_suffix}
 
 DEF_PYPATH=_build.%{$python_bin_suffix}/scripts-*/
