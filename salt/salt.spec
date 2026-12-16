@@ -737,6 +737,9 @@ Patch238:       backport-cve-fixes-from-upstream-3006.31-795.patch
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/796
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/commit/d95244760bf4e85d1bf810a3927a6b75cdb555b6
 Patch239:       access-pillar-data-while-rendering-bsc-1293474.patch
+# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/797
+# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/68702
+Patch240:       show-minion-id-in-rejected-authentication-warning-bs.patch
 
 ### IMPORTANT: The line below is used as a snippet marker. Do not touch it.
 ### SALT PATCHES LIST END
