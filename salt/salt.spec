@@ -731,6 +731,9 @@ Patch235:       support-the-oscap-options-that-select-rules-and-cont.patch
 Patch236:       fix-asyncio_loop-attributeerror-in-syncwrapper-on-py.patch
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/794
 Patch237:       multiple-cve-fixes-for-vendored-tornado.patch
+# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/795
+# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/commit/9dfc4d9fff18ed845b987d0875798f02f4f15e68
+Patch238:       backport-cve-fixes-from-upstream-3006.31-795.patch
 
 ### IMPORTANT: The line below is used as a snippet marker. Do not touch it.
 ### SALT PATCHES LIST END
