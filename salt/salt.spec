@@ -1195,11 +1195,6 @@ install -Dd -m 0755 %{buildroot}%{_distconfdir}/logrotate.d
 install -Dd -m 0755 %{buildroot}%{_sysconfdir}/logrotate.d
 %endif
 
-# Install salt-support profiles
-%{python_expand #
-install -Dpm 0644 salt/cli/support/profiles/* %{buildroot}%{$python_sitelib}/salt/cli/support/profiles
-}
-
 %endif
 
 %if "%{flavor}" == "testsuite"
@@ -1300,7 +1295,6 @@ install -Dpm 0640 conf/suse/standalone-formulas-configuration.conf %{buildroot}%
 
 %if 0%{?_alternatives}
 %python_clone -a %{buildroot}%{_bindir}/salt-call
-%python_clone -a %{buildroot}%{_bindir}/salt-support
 %python_clone -a %{buildroot}%{_bindir}/spm
 install -Dd -m 0750 %{buildroot}%{_exec_prefix}/libexec/salt
 for SALT_SCRIPT in salt salt-api salt-cloud salt-cp salt-key salt-master salt-minion salt-proxy salt-run salt-ssh salt-syndic; do
@@ -1552,7 +1546,7 @@ fi
 
 %if 0%{?_alternatives}
 %pre -n python-salt
-for SALT_SCRIPT in salt-call salt-support spm; do
+for SALT_SCRIPT in salt-call spm; do
     [ -h "%{_bindir}/${SALT_SCRIPT}" ] || rm -f "%{_bindir}/${SALT_SCRIPT}"
     if [ "$1" -gt 0 ] && [ -f /usr/sbin/update-alternatives ]; then
         update-alternatives --quiet --remove "${SALT_SCRIPT}" "%{_bindir}/${SALT_SCRIPT}-%{python_bin_suffix}"
@@ -1568,7 +1562,7 @@ done
 %if ! %{with libalternatives}
 %post -n python-salt
 if [ -f /usr/sbin/update-alternatives ]; then
-    for SALT_SCRIPT in salt-call salt-support spm; do
+    for SALT_SCRIPT in salt-call spm; do
         update-alternatives --quiet --install "%{_bindir}/${SALT_SCRIPT}" "${SALT_SCRIPT}" \
             "%{_bindir}/${SALT_SCRIPT}-%{python_bin_suffix}" %{python_version_nodots}
     done
@@ -1580,7 +1574,7 @@ fi
 
 %postun -n python-salt
 if [ -f /usr/sbin/update-alternatives ]; then
-    for SALT_SCRIPT in salt-call salt-support spm; do
+    for SALT_SCRIPT in salt-call spm; do
         if [ ! -e "%{_bindir}/${SALT_SCRIPT}-%{python_bin_suffix}" ]; then
             update-alternatives --quiet --remove "${SALT_SCRIPT}" "%{_bindir}/${SALT_SCRIPT}-%{python_bin_suffix}"
         fi
@@ -1606,7 +1600,7 @@ fi
 # new python flavor (bsc#1250755).
 # i.a. python3-salt (3.6 using u-a) -> python313-salt (3.13 using alts)
 if [ -f /usr/bin/alts ]; then
-    for SALT_SCRIPT in salt-call salt-support spm; do
+    for SALT_SCRIPT in salt-call spm; do
         if [ ! -e "%{_bindir}/${SALT_SCRIPT}" ]; then
             ln -sf alts "%{_bindir}/${SALT_SCRIPT}"
         fi
@@ -1741,7 +1735,6 @@ rm -f %{_localstatedir}/cache/salt/minion/thin/version
 %if ! 0%{?_alternatives}
 %{_bindir}/salt-call
 %endif
-%{_bindir}/salt-support
 %{_mandir}/man1/salt-call.1.gz
 %{_mandir}/man1/spm.1.gz
 %if 0%{?suse_version} > 1500
@@ -1767,7 +1760,6 @@ rm -f %{_localstatedir}/cache/salt/minion/thin/version
 %defattr(-,root,root,-)
 %if 0%{?_alternatives}
 %python_alternative %{_bindir}/salt-call
-%python_alternative %{_bindir}/salt-support
 %python_alternative %{_bindir}/spm
 %dir %{_exec_prefix}/libexec
 %dir %attr(0755, root, root) %{_exec_prefix}/libexec/salt
