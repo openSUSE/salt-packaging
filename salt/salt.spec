@@ -34,26 +34,13 @@
 %define psuffix %{nil}
 %endif
 
-%if 0%{?suse_version} > 1210 || 0%{?rhel} >= 7 || 0%{?fedora} >= 28
-%bcond_without systemd
-%else
-%bcond_with    systemd
-%endif
-%if 0%{?suse_version} > 1110
 %bcond_without bash_completion
 %bcond_without fish_completion
 %bcond_without zsh_completion
-%else
-%bcond_with    bash_completion
-%bcond_with    fish_completion
-%bcond_with    zsh_completion
-%endif
+
 %bcond_without docs
 %bcond_with    builddocs
 
-%if %{without systemd}
-%define service_del_preun echo %{*}
-%endif
 %if 0%{?sle_version} >= 150700
 %{?sle15_python_module_pythons}
 %else
@@ -64,28 +51,7 @@
 # pytest-salt-factories is not available for Python 3.14 (bsc#1267022)
 %define skip_python314 1
 %endif
-%if 0%{?rhel} == 8 || (0%{?suse_version} == 1500 && 0%{?sle_version} < 150400)
-%define singlespec_compat 1
-%define __python3_bin_suffix 3.6
-%if 0%{?rhel} == 8
-%define __python3 /usr/libexec/platform-python
-%else
-%define __python3 /usr/bin/python3
-%endif
-%define python_module() python3-%**
-%define python_files() -n python3-%1
-%define python_subpackages %{nil}
-%define python_sitelib %python3_sitelib
-%define python_expand(+abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-=) %{lua: \
-local args = rpm.expand("%**")\
-local python_bin = rpm.expand("%__python3")\
-local python_bin_suffix = rpm.expand("%__python3_bin_suffix")\
-args = args:gsub("$python_bin_suffix", python_bin_suffix)\
-args = args:gsub("$python_sitelib", "python3_sitelib")\
-args = args:gsub("$python", python_bin)\
-print(rpm.expand(args .. "\\n"))\
-}
-%endif
+
 Name:           salt%{psuffix}
 Version:        3006.31
 Release:        0
@@ -541,9 +507,7 @@ Patch143:       show-minion-id-in-rejected-authentication-warning-bs.patch
 
 BuildRoot:      %{_tmppath}/%{name}-%{version}-build
 BuildRequires:  logrotate
-%if 0%{?suse_version} > 1020
 BuildRequires:  fdupes
-%endif
 
 %if 0%{?_alternatives}
 Requires:       %{name}-call = %{version}-%{release}
@@ -561,34 +525,14 @@ Requires(pre):  %{_sbindir}/groupadd
 Requires(pre):  %{_sbindir}/useradd
 Provides:       user(salt)
 Provides:       group(salt)
-
-%if 0%{?suse_version}
 Requires(pre):  shadow
-%endif
-
-%if 0%{?suse_version}
 Requires(pre):  dbus-1
-%else
-Requires(pre):  dbus
-%endif
-
 Requires:       logrotate
 Requires:       procps
-
-%if 0%{?suse_version} >= 1500
 Requires:       iproute2
-%else
-%if 0%{?suse_version}
-Requires:       net-tools
-%else
-Requires:       iproute
-%endif
-%endif
 
-%if %{with systemd}
 BuildRequires:  pkgconfig(systemd)
 %{?systemd_ordering}
-%endif
 
 %if %{with fish_completion}
 %define fish_dir %{_datadir}/fish/
@@ -596,11 +540,7 @@ BuildRequires:  pkgconfig(systemd)
 %endif
 
 %if %{with bash_completion}
-%if 0%{?suse_version} >= 1140
 BuildRequires:  bash-completion
-%else
-BuildRequires:  bash
-%endif
 %endif
 
 %if %{with zsh_completion}
@@ -621,38 +561,18 @@ servers, handle them quickly and through a simple and manageable interface.
 
 %if "%{flavor}" != "testsuite"
 
-%if 0%{?singlespec_compat}
-%package -n python3-salt
-%else
 %package -n python-salt
-%endif
 Summary:        python3 library for salt
 Group:          System/Management
 Requires:       %{name} = %{version}-%{release}
-%if 0%{?rhel} == 8
-BuildRequires:  platform-python
-%else
 BuildRequires:  %{python_module base}
-%endif
 BuildRequires:  %{python_module setuptools}
 # requirements/base.txt
-%if 0%{?rhel} || 0%{?fedora}
-BuildRequires:  python3-jinja2
-BuildRequires:  python3-m2crypto
-BuildRequires:  python3-markupsafe
-BuildRequires:  python3-msgpack > 0.3
-BuildRequires:  python3-zmq >= 2.2.0
-%else
 BuildRequires:  %{python_module Jinja2}
 BuildRequires:  %{python_module MarkupSafe}
 BuildRequires:  %{python_module msgpack-python > 0.3}
 BuildRequires:  %{python_module pyzmq > 2.2.0}
-%if 0%{?suse_version} >= 1500
 BuildRequires:  %{python_module M2Crypto}
-%else
-BuildRequires:  %{python_module pycrypto >= 2.6.1}
-%endif
-%endif
 BuildRequires:  %{python_module PyYAML}
 BuildRequires:  %{python_module psutil}
 BuildRequires:  %{python_module requests >= 1.0.0}
@@ -674,15 +594,7 @@ BuildRequires:  %{python_module xml}
 %if %{with builddocs}
 BuildRequires:  %{python_module sphinx}
 %endif
-%if 0%{?rhel} == 8
-Requires:       platform-python
-%else
-%if 0%{?singlespec_compat}
 Requires:       %{python_module base}
-%else
-Requires:       python-base
-%endif
-%endif
 
 %if 0%{?_alternatives}
 %if %{with libalternatives}
@@ -694,60 +606,11 @@ Requires(postun):update-alternatives
 %endif
 %endif
 
-# requirements/base.txt
-%if 0%{?rhel} || 0%{?fedora}
-Requires:       python3-jinja2
-Requires:       python3-m2crypto
-Requires:       python3-markupsafe
-Requires:       python3-msgpack > 0.3
-Requires:       python3-zmq >= 2.2.0
-
-%if 0%{?rhel} >= 8 || 0%{?fedora} >= 30
-Requires:       dnf
-Requires:       python3-dnf-plugins-core
-%endif
-%else # SUSE
-%if 0%{?singlespec_compat}
-Requires:       %{python_module Jinja2}
-Requires:       %{python_module MarkupSafe}
-Requires:       %{python_module msgpack-python > 0.3}
-%if 0%{?suse_version} >= 1500
-Requires:       %{python_module M2Crypto}
-%else
-Requires:       %{python_module pycrypto >= 2.6.1}
-%endif
-Requires:       %{python_module pyzmq >= 2.2.0}
-%else
 Requires:       python-Jinja2
 Requires:       python-MarkupSafe
 Requires:       python-msgpack-python > 0.3
-%if 0%{?suse_version} >= 1500
 Requires:       python-M2Crypto
-%else
-Requires:       python-pycrypto >= 2.6.1
-%endif
 Requires:       python-pyzmq >= 2.2.0
-%endif
-%endif # end of RHEL / SUSE specific section
-%if 0%{?singlespec_compat}
-Recommends:     %{python_module jmespath}
-Requires:       %{python_module PyYAML}
-Requires:       %{python_module psutil}
-Requires:       %{python_module requests >= 1.0.0}
-Requires:       %{python_module distro}
-Requires:       %{python_module looseversion}
-Requires:       %{python_module packaging}
-Requires:       %{python_module contextvars}
-Requires:       %{python_module cryptography}
-%if 0%{?suse_version}
-# required for zypper.py
-Requires:       %{python_module rpm}
-# requirements/opt.txt (not all)
-# Suggests:     python-MySQL-python  ## Disabled for now, originally Recommended
-Suggests:       %{python_module timelib}
-Suggests:       %{python_module gnupg}
-%endif
-%else
 Recommends:     python-jmespath
 Requires:       python-PyYAML
 Requires:       python-psutil
@@ -757,66 +620,32 @@ Requires:       python-looseversion
 Requires:       python-packaging
 Requires:       python-contextvars
 Requires:       python-cryptography
-%if 0%{?suse_version}
-# required for zypper.py
-Requires:       python-rpm
-# requirements/opt.txt (not all)
-# Suggests:     python-MySQL-python  ## Disabled for now, originally Recommended
 Suggests:       python-timelib
 Suggests:       python-gnupg
-# requirements/zeromq.txt
-%endif
-%endif
-#
-%if 0%{?suse_version}
-# python-xml is part of python-base in all rhel versions
-%if 0%{?singlespec_compat}
-Requires:       %{python_module xml}
-Requires:       %{python_module zypp-plugin}
-Suggests:       %{python_module Mako}
-Recommends:     %{python_module netaddr}
-Recommends:     %{python_module pyinotify}
-%else
 Requires:       python-xml
 Requires:       python-zypp-plugin
 Suggests:       python-Mako
 Recommends:     python-netaddr
 Recommends:     python-pyinotify
-%endif
 Requires(pre):  libzypp(plugin:system) >= 0
-%endif
 
 # Required by Salt modules
 Requires:       iputils
 Requires:       sudo
 Requires:       file
 Recommends:     man
-%if 0%{?singlespec_compat}
-Recommends:     %{python_module passlib}
-%else
 Recommends:     python-passlib
-%endif
 
 %if 0%{?python_version_nodots} >= 311
 Requires:       python-tornado
 %if 0%{?python_version_nodots} > 312
 Requires:       python-legacy-cgi
 %endif
-%else
-%if 0%{?singlespec_compat}
-Provides:       bundled(%{python_module tornado}) = 4.5.3
-%else
-Provides:       bundled(python-tornado) = 4.5.3
-%endif
 %endif
 
 Provides:       %{name}-call = %{version}-%{release}
 
-%if 0%{?singlespec_compat}
-%description -n python3-salt
-%else
 %description -n python-salt
-%endif
 Python3 specific files for salt
 
 %package api
@@ -824,15 +653,7 @@ Summary:        The api for Salt a parallel remote execution system
 Group:          System/Management
 Requires:       %{name} = %{version}-%{release}
 Requires:       %{name}-master = %{version}-%{release}
-%if 0%{?suse_version}
-%if 0%{?sle_version} >= 150400
 Requires:       %{python_module CherryPy >= 3.2.2 if %python-salt}
-%else
-Requires:       python3-CherryPy >= 3.2.2
-%endif
-%else
-Requires:       python3-cherrypy >= 3.2.2
-%endif
 
 %description api
 salt-api is a modular interface on top of Salt that can provide a variety of entry points into a running Salt system.
@@ -842,19 +663,9 @@ Summary:        Generic cloud provisioning tool for Saltstack
 Group:          System/Management
 Requires:       %{name} = %{version}-%{release}
 Requires:       %{name}-master = %{version}-%{release}
-%if 0%{?suse_version}
-%if 0%{?sle_version} >= 150400
 Requires:       %{python_module apache-libcloud if %python-salt}
 Recommends:     %{python_module botocore if %python-salt}
 Recommends:     %{python_module netaddr if %python-salt}
-%else
-Requires:       python3-apache-libcloud
-Recommends:     python3-botocore
-Recommends:     python3-netaddr
-%endif
-%else
-Requires:       python3-apache-libcloud
-%endif
 
 %description cloud
 public cloud VM management system
@@ -875,26 +686,12 @@ This contains the documentation of salt, it is an offline version of http://docs
 Summary:        The management component of Saltstack with zmq protocol supported
 Group:          System/Management
 Requires:       %{name} = %{version}-%{release}
-%if 0%{?suse_version}
-%if 0%{?sle_version} >= 150400
 Recommends:     %{python_module pygit2 >= 0.20.3 if %python-salt}
-%else
-Recommends:     python3-pygit2 >= 0.20.3
-%endif
-%endif
 %ifarch %{ix86} x86_64
-%if 0%{?suse_version}
-%if 0%{?suse_version} > 1110
 Requires:       dmidecode
-%else
-Requires:       pmtools
 %endif
-%endif
-%endif
-%if %{with systemd}
 %{?systemd_requires}
 BuildRequires:  systemd
-%endif
 
 %description master
 The Salt master is the central server to which all minions connect.
@@ -905,13 +702,8 @@ than serially.
 Summary:        The client component for Saltstack
 Group:          System/Management
 Requires:       %{name} = %{version}-%{release}
-%if 0%{?suse_version} > 1500 || 0%{?sle_version} > 150000
 Requires:       (%{name}-transactional-update = %{version}-%{release} if read-only-root-fs)
-%endif
-
-%if %{with systemd}
 %{?systemd_requires}
-%endif
 
 %description minion
 Salt minion is queried and controlled from the master.
@@ -921,9 +713,7 @@ Listens to the salt master and execute the commands.
 Summary:        Component for salt that enables controlling arbitrary devices
 Group:          System/Management
 Requires:       %{name} = %{version}-%{release}
-%if %{with systemd}
 %{?systemd_requires}
-%endif
 
 %description proxy
 Proxy minions are a developing Salt feature that enables controlling devices that,
@@ -937,9 +727,7 @@ Summary:        The syndic component for saltstack
 Group:          System/Management
 Requires:       %{name} = %{version}-%{release}
 Requires:       %{name}-master = %{version}-%{release}
-%if %{with systemd}
 %{?systemd_requires}
-%endif
 
 %description syndic
 Salt syndic is the master-of-masters for salt
@@ -951,12 +739,8 @@ Summary:        Management component for Saltstack with ssh protocol
 Group:          System/Management
 Requires:       %{name} = %{version}-%{release}
 Requires:       %{name}-master = %{version}-%{release}
-%if 0%{?suse_version}
 Recommends:     sshpass
-%endif
-%if %{with systemd}
 %{?systemd_requires}
-%endif
 
 %description ssh
 Salt ssh is a master running without zmq.
@@ -968,9 +752,7 @@ Summary:        Bash Completion for %{name}
 Group:          System/Management
 Requires:       %{name} = %{version}-%{release}
 Requires:       bash-completion
-%if 0%{?suse_version} > 1110
 BuildArch:      noarch
-%endif
 
 %description bash-completion
 Bash command line completion support for %{name}.
@@ -982,10 +764,7 @@ Bash command line completion support for %{name}.
 Summary:        Fish Completion for %{name}
 Group:          System/Management
 Requires:       %{name} = %{version}-%{release}
-
-%if 0%{?suse_version} > 1110
 BuildArch:      noarch
-%endif
 
 %description fish-completion
 Fish command line completion support for %{name}.
@@ -997,13 +776,10 @@ Summary:        Zsh Completion for %{name}
 Group:          System/Management
 Requires:       %{name} = %{version}-%{release}
 Requires:       zsh
-%if 0%{?suse_version} > 1110
 BuildArch:      noarch
-%endif
 
 %description zsh-completion
 Zsh command line completion support for %{name}.
-
 %endif
 
 %package standalone-formulas-configuration
@@ -1032,46 +808,17 @@ list of active executors.  This package add the configuration file.
 
 %if "%{flavor}" == "testsuite"
 
-%if 0%{?singlespec_compat}
-%package -n python3-salt-testsuite
-%else
 %package -n python-salt-testsuite
-%endif
 Summary:        Unit and integration tests for Salt
 
-%if 0%{?rhel} == 8
-BuildRequires:  platform-python
-%else
 BuildRequires:  %{python_module base}
-%endif
 BuildRequires:  %{python_module setuptools}
 
 Requires:       salt = %{version}
-%if 0%{?singlespec_compat}
-Requires:       %{python_module CherryPy}
-Requires:       %{python_module Genshi}
-Requires:       %{python_module Mako}
-%if !0%{?suse_version} > 1600 || 0%{?centos}
-Requires:       %{python_module boto}
-%endif
-Requires:       %{python_module boto3}
-Requires:       %{python_module docker}
-%if 0%{?suse_version} < 1600
-Requires:       %{python_module mock}
-%endif
-Requires:       %{python_module pygit2}
-Requires:       %{python_module pytest >= 7.0.1}
-Requires:       %{python_module pytest-httpserver}
-Requires:       %{python_module pytest-salt-factories >= 1.0.0~rc21}
-Requires:       %{python_module pytest-subtests}
-Requires:       %{python_module testinfra}
-Requires:       %{python_module yamllint}
-Requires:       %{python_module pip}
-%else
 Requires:       python-CherryPy
 Requires:       python-Genshi
 Requires:       python-Mako
-%if !0%{?suse_version} > 1600 || 0%{?centos}
+%if !0%{?suse_version} > 1600
 Requires:       python-boto
 %endif
 Requires:       python-boto3
@@ -1087,18 +834,13 @@ Requires:       python-pytest-subtests
 Requires:       python-testinfra
 Requires:       python-yamllint
 Requires:       python-pip
-%endif
 Requires:       docker
 Requires:       openssh
 Requires:       git
 
 Obsoletes:      %{name}-tests
 
-%if 0%{?singlespec_compat}
-%description -n python3-salt-testsuite
-%else
 %description -n python-salt-testsuite
-%endif
 Collection of unit, functional, and integration tests for %{name}.
 
 %endif
@@ -1112,12 +854,6 @@ cp %{S:6} .
 %build
 %if "%{flavor}" != "testsuite"
 
-# Putting /usr/bin at the front of $PATH is needed for RHEL/RES 7. Without this
-# change, the RPM will require /bin/python, which is not provided by any package
-# on RHEL/RES 7.
-%if 0%{?fedora} || 0%{?rhel}
-export PATH=/usr/bin:$PATH
-%endif
 %{python_expand #
 $python setup.py --with-salt-version=%{version} --salt-transport=both build
 mv build _build.%{$python_bin_suffix}
@@ -1210,31 +946,12 @@ cp -a conf %{buildroot}%{$python_sitelib}/salt-testsuite/
 
 %if "%{flavor}" != "testsuite"
 
-## Install Zypper plugins only on SUSE machines
-%if 0%{?suse_version}
 install -Dd -m 0750 %{buildroot}%{_prefix}/lib/zypp/plugins/commit
 %{__install} scripts/suse/zypper/plugins/commit/zyppnotify %{buildroot}%{_prefix}/lib/zypp/plugins/commit/zyppnotify
-%endif
-
-# Install DNF plugin only on RH machines
-%if 0%{?fedora} >= 22 || 0%{?rhel} >= 8
-install -Dd %{buildroot}%{python3_sitelib}/dnf-plugins
-install -Dd %{buildroot}%{python3_sitelib}/dnf-plugins/__pycache__
-install -Dd %{buildroot}%{_sysconfdir}/dnf/plugins
-%{__install} scripts/suse/dnf/plugins/dnfnotify.py %{buildroot}%{python3_sitelib}/dnf-plugins
-%{__install} scripts/suse/dnf/plugins/dnfnotify.conf %{buildroot}%{_sysconfdir}/dnf/plugins
-%{__python3} -m compileall -d %{python3_sitelib}/dnf-plugins %{buildroot}%{python3_sitelib}/dnf-plugins/dnfnotify.py
-%{__python3} -O -m compileall -d %{python3_sitelib}/dnf-plugins %{buildroot}%{python3_sitelib}/dnf-plugins/dnfnotify.py
-%endif
 
 ## install init and systemd scripts
-%if %{with systemd}
 install -Dpm 0644 pkg/old/suse/salt-master.service %{buildroot}%{_unitdir}/salt-master.service
-%if 0%{?suse_version}
 install -Dpm 0644 pkg/old/suse/salt-minion.service %{buildroot}%{_unitdir}/salt-minion.service
-%else
-install -Dpm 0644 pkg/old/suse/salt-minion.service.rhel7 %{buildroot}%{_unitdir}/salt-minion.service
-%endif
 install -Dpm 0644 pkg/common/salt-syndic.service %{buildroot}%{_unitdir}/salt-syndic.service
 install -Dpm 0644 pkg/old/suse/salt-api.service    %{buildroot}%{_unitdir}/salt-api.service
 install -Dpm 0644 pkg/common/salt-proxy@.service %{buildroot}%{_unitdir}/salt-proxy@.service
@@ -1243,7 +960,6 @@ ln -s service %{buildroot}%{_sbindir}/rcsalt-syndic
 ln -s service %{buildroot}%{_sbindir}/rcsalt-minion
 ln -s service %{buildroot}%{_sbindir}/rcsalt-api
 install -Dpm 644 %{S:2}                   %{buildroot}/usr/lib/tmpfiles.d/salt.conf
-%endif
 
 #
 ## install config files
@@ -1260,11 +976,6 @@ install -Dpm 0640 transactional_update.conf %{buildroot}%{_sysconfdir}/salt/mini
 install -Dpm 0644  pkg/old/suse/salt-common.logrotate %{buildroot}%{_distconfdir}/logrotate.d/salt
 %else
 install -Dpm 0644  pkg/old/suse/salt-common.logrotate %{buildroot}%{_sysconfdir}/logrotate.d/salt
-%endif
-#
-%if 0%{?suse_version} <= 1500
-## install SuSEfirewall2 rules
-install -Dpm 0644  pkg/old/suse/salt.SuSEfirewall2 %{buildroot}%{_sysconfdir}/sysconfig/SuSEfirewall2.d/services/salt
 %endif
 #
 ## install completion scripts
@@ -1287,10 +998,8 @@ install -Dd -m 0750 %{buildroot}%{_prefix}/share/salt-formulas/metadata
 install -Dpm 0640 conf/suse/standalone-formulas-configuration.conf %{buildroot}%{_sysconfdir}/salt/master.d
 install -Dpm 0640 conf/suse/standalone-formulas-configuration.conf %{buildroot}%{_sysconfdir}/salt/minion.d
 
-%if 0%{?suse_version} > 1020
 %fdupes %{buildroot}%{_docdir}
 %python_expand %fdupes %{buildroot}%{$python_sitelib}
-%endif
 
 %if 0%{?_alternatives}
 %python_clone -a %{buildroot}%{_bindir}/salt-call
@@ -1326,112 +1035,46 @@ getent passwd salt >/dev/null || %{_sbindir}/useradd -r -g salt -d $S_HOME -s /b
 if [[ -d "$S_PHOME/.ssh" ]]; then
     mv $S_PHOME/.ssh $S_HOME
 fi
-%if 0%{?suse_version} > 1500
 # Prepare for migration to /usr/etc; save any old .rpmsave
 test -f %{_sysconfdir}/logrotate.d/salt.rpmsave && mv -v %{_sysconfdir}/logrotate.d/salt.rpmsave %{_sysconfdir}/logrotate.d/salt.rpmsave.old ||:
-%endif
 
 %post
-%if %{with systemd}
 systemd-tmpfiles --create /usr/lib/tmpfiles.d/salt.conf || true
-%else
-dbus-uuidgen --ensure
-%endif
 
-%if 0%{?suse_version} > 1500
 %posttrans
 # Migration to /usr/etc, restore just created .rpmsave
 test -f %{_sysconfdir}/logrotate.d/salt.rpmsave && mv -v %{_sysconfdir}/logrotate.d/salt.rpmsave %{_sysconfdir}/logrotate.d/salt ||:
 test -f %{_sysconfdir}/logrotate.d/salt.rpmsave.old && mv -v %{_sysconfdir}/logrotate.d/salt.rpmsave.old %{_sysconfdir}/logrotate.d/salt.rpmsave ||:
-%endif
 
 %preun proxy
-%if %{with systemd}
-%if 0%{?suse_version}
 %service_del_preun salt-proxy@.service
-%else
-%systemd_preun salt-proxy@.service
-%endif
-%else
-%if 0%{?suse_version}
-%stop_on_removal salt-proxy
-%endif
-%endif
 
 %pre proxy
-%if %{with systemd}
-%if 0%{?suse_version}
 %service_add_pre salt-proxy@.service
-%endif
-%endif
 
 %post proxy
-%if %{with systemd}
-%if 0%{?suse_version}
 %service_add_post salt-proxy@.service
-%else
-%systemd_post salt-proxy@.service
-%endif
-%endif
 
 %postun proxy
-%if %{with systemd}
-%if 0%{?suse_version}
 %service_del_postun salt-proxy@.service
-%else
-%systemd_postun_with_restart salt-proxy@.service
-%endif
-%endif
 
 %preun syndic
-%if %{with systemd}
-%if 0%{?suse_version}
 %service_del_preun salt-syndic.service
-%else
-%systemd_preun salt-syndic.service
-%endif
-%endif
 
 %pre syndic
-%if %{with systemd}
-%if 0%{?suse_version}
 %service_add_pre salt-syndic.service
-%endif
-%endif
 
 %post syndic
-%if %{with systemd}
-%if 0%{?suse_version}
 %service_add_post salt-syndic.service
-%else
-%systemd_post salt-syndic.service
-%endif
-%endif
 
 %postun syndic
-%if %{with systemd}
-%if 0%{?suse_version}
 %service_del_postun salt-syndic.service
-%else
-%systemd_postun_with_restart salt-syndic.service
-%endif
-%endif
 
 %preun master
-%if %{with systemd}
-%if 0%{?suse_version}
 %service_del_preun salt-master.service
-%else
-%systemd_preun salt-master.service
-%endif
-%endif
 
 %pre master
-%if %{with systemd}
-%if 0%{?suse_version}
 %service_add_pre salt-master.service
-%endif
-%endif
 
 %post master
 if [ $1 -eq 2 ] ; then
@@ -1450,98 +1093,40 @@ if [ $1 -eq 2 ] ; then
   [ -f $MASTER_CACHE_DIR/.root_key ] && chown --no-dereference root:root $MASTER_CACHE_DIR/.root_key
   true
 fi
-%if %{with systemd}
 systemd_ver=$(rpm -q systemd --queryformat="%%{VERSION}")
 if [ "${systemd_ver%%.*}" -lt 228 ]; then
   # On systemd < 228 the 'TasksTask' attribute is not available.
   # Removing TasksMax from salt-master.service on SLE12SP1 LTSS (bsc#985112)
   sed -i '/TasksMax=infinity/d' %{_unitdir}/salt-master.service
 fi
-%if 0%{?suse_version}
 %service_add_post salt-master.service
-%else
-%systemd_post salt-master.service
-%endif
-%endif
 
 %postun master
-%if %{with systemd}
-%if 0%{?suse_version}
 %service_del_postun salt-master.service
-%else
-%systemd_postun_with_restart salt-master.service
-%endif
-%endif
 
 %preun minion
-%if %{with systemd}
-%if 0%{?suse_version}
 %service_del_preun salt-minion.service
-%else
-%systemd_preun salt-minion.service
-%endif
-%endif
 
 %pre minion
-%if %{with systemd}
-%if 0%{?suse_version}
 %service_add_pre salt-minion.service
-%endif
-%endif
 
 %post minion
-%if %{with systemd}
-%if 0%{?suse_version}
 %service_add_post salt-minion.service
-%else
-%systemd_post salt-minion.service
-%endif
-%endif
 
 %postun minion
-%if %{with systemd}
-%if 0%{?suse_version}
 %service_del_postun salt-minion.service
-%else
-%systemd_postun_with_restart salt-minion.service
-%endif
-%endif
 
 %preun api
-%if %{with systemd}
-%if 0%{?suse_version}
 %service_del_preun salt-api.service
-%else
-%systemd_preun salt-api.service
-%endif
-%else
-%stop_on_removal
-%endif
 
 %pre api
-%if %{with systemd}
-%if 0%{?suse_version}
 %service_add_pre salt-api.service
-%endif
-%endif
 
 %post api
-%if %{with systemd}
-%if 0%{?suse_version}
 %service_add_post salt-api.service
-%else
-%systemd_post salt-api.service
-%endif
-%endif
 
 %postun api
-%if %{with systemd}
-%if 0%{?suse_version}
 %service_del_postun salt-api.service
-%else
-%systemd_postun_with_restart salt-api.service
-%endif
-%endif
 
 %if 0%{?_alternatives}
 %pre -n python-salt
@@ -1587,11 +1172,7 @@ fi
 %endif
 %endif
 
-%if 0%{?singlespec_compat}
-%posttrans -n %{python_module salt}
-%else
 %posttrans -n python-salt
-%endif
 
 %if %{with libalternatives}
 # restore symlinks to alts after migration from update-alternatives to alts
@@ -1619,10 +1200,8 @@ rm -f %{_localstatedir}/cache/salt/minion/thin/version
 %files api
 %defattr(-,root,root)
 %{_bindir}/salt-api
-%if %{with systemd}
 %{_sbindir}/rcsalt-api
 %{_unitdir}/salt-api.service
-%endif
 %{_mandir}/man1/salt-api.1.*
 
 %files cloud
@@ -1646,10 +1225,8 @@ rm -f %{_localstatedir}/cache/salt/minion/thin/version
 %defattr(-,root,root)
 %{_bindir}/salt-syndic
 %{_mandir}/man1/salt-syndic.1.gz
-%if %{with systemd}
 %{_sbindir}/rcsalt-syndic
 %{_unitdir}/salt-syndic.service
-%endif
 
 %files minion
 %defattr(-,root,root)
@@ -1660,33 +1237,18 @@ rm -f %{_localstatedir}/cache/salt/minion/thin/version
 %dir               %attr(0750, root, root) %{_sysconfdir}/salt/minion.d/
 %dir               %attr(0750, root, root) %{_sysconfdir}/salt/pki/minion/
 %dir               %attr(0750, root, root) %{_localstatedir}/cache/salt/minion/
-%if %{with systemd}
 %{_sbindir}/rcsalt-minion
-%endif
 
-# Install plugin only on SUSE machines
-%if 0%{?suse_version}
+# Install plugin to enable the notifications from zypper
 %{_prefix}/lib/zypp/plugins/commit/zyppnotify
-%endif
 
-# Install DNF plugin only on RH machines
-%if 0%{?fedora} >= 22 || 0%{?rhel} >= 8
-%{python3_sitelib}/dnf-plugins/dnfnotify.py
-%{python3_sitelib}/dnf-plugins/__pycache__/dnfnotify.*
-%{_sysconfdir}/dnf/plugins/dnfnotify.conf
-%endif
-
-%if %{with systemd}
 %{_unitdir}/salt-minion.service
-%endif
 
 %files proxy
 %defattr(-,root,root)
 %{_bindir}/salt-proxy
 %{_mandir}/man1/salt-proxy.1.gz
-%if %{with systemd}
 %{_unitdir}/salt-proxy@.service
-%endif
 
 %files master
 %defattr(-,root,root)
@@ -1699,13 +1261,8 @@ rm -f %{_localstatedir}/cache/salt/minion/thin/version
 %{_mandir}/man1/salt-cp.1.gz
 %{_mandir}/man1/salt-key.1.gz
 %{_mandir}/man1/salt-run.1.gz
-%if 0%{?suse_version} <= 1500
-%config(noreplace) %{_sysconfdir}/sysconfig/SuSEfirewall2.d/services/salt
-%endif
-%if %{with systemd}
 %{_sbindir}/rcsalt-master
 %{_unitdir}/salt-master.service
-%endif
 #
 %config(noreplace) %attr(0640, root, salt) %{_sysconfdir}/salt/master
 %config(noreplace) %attr(0640, root, salt) %{_sysconfdir}/salt/roster
@@ -1749,9 +1306,7 @@ rm -f %{_localstatedir}/cache/salt/minion/thin/version
 %dir        %attr(0750, salt, salt) %{_localstatedir}/log/salt
 %dir        %attr(0750, root, salt) %{_localstatedir}/cache/salt
 %dir        %attr(0750, root, salt) /srv/spm
-%if %{with systemd}
 /usr/lib/tmpfiles.d/salt.conf
-%endif
 %{_mandir}/man1/salt.1.*
 
 %files %{python_files salt}
