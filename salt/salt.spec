@@ -52,17 +52,20 @@
 %define skip_python314 1
 %endif
 
+%define salt_real_version 3006.31
+%define suse_salt_subversion 0
+
 Name:           salt%{psuffix}
-Version:        3006.31
+Version:        %{salt_real_version}.%{suse_salt_subversion}
 Release:        0
 Summary:        A parallel remote execution system
 License:        Apache-2.0
 Group:          System/Management
 URL:            https://saltproject.io/
-Source:         salt-%{version}.tar.gz
+Source:         salt-%{salt_real_version}.tar.gz
 Source1:        README.SUSE
 Source2:        salt-tmpfiles.d
-Source3:        salt-%{version}-docs-html.tar.xz
+Source3:        salt-%{salt_real_version}-docs-html.tar.xz
 Source4:        update-documentation.sh
 Source5:        travis.yml
 Source6:        transactional_update.conf
@@ -846,7 +849,7 @@ Collection of unit, functional, and integration tests for %{name}.
 %endif
 
 %prep
-%autosetup -p1 -n salt-%{version}
+%autosetup -p1 -n salt-%{salt_real_version}
 cp %{S:1} .
 cp %{S:5} ./.travis.yml
 cp %{S:6} .
