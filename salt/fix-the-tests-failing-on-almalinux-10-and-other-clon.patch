@@ -1,4 +1,4 @@
-From 4cdce6826c5dcc4b26ce9b877858aa0425d33842 Mon Sep 17 00:00:00 2001
+From 6919dfb16faeaecf4278cfc8825e588fe33edd44 Mon Sep 17 00:00:00 2001
 From: Victor Zhestkov <vzhestkov@suse.com>
 Date: Mon, 11 Aug 2025 14:16:15 +0200
 Subject: [PATCH] Fix the tests failing on AlmaLinux 10 and other
@@ -11,12 +11,12 @@ Subject: [PATCH] Fix the tests failing on AlmaLinux 10 and other
 * Align test conditions with upstream
 ---
  tests/integration/states/test_network.py               | 7 +++++++
- tests/pytests/functional/states/pkgrepo/test_centos.py | 6 +++++-
- tests/pytests/functional/states/test_pkg.py            | 4 ++--
- 3 files changed, 14 insertions(+), 3 deletions(-)
+ tests/pytests/functional/states/pkgrepo/test_centos.py | 2 +-
+ tests/pytests/functional/states/test_pkg.py            | 2 +-
+ 3 files changed, 9 insertions(+), 2 deletions(-)
 
 diff --git a/tests/integration/states/test_network.py b/tests/integration/states/test_network.py
-index 623cde77b9..efc5768e48 100644
+index 623cde77b93..efc5768e485 100644
 --- a/tests/integration/states/test_network.py
 +++ b/tests/integration/states/test_network.py
 @@ -25,6 +25,13 @@ class NetworkTest(ModuleCase, SaltReturnAssertsMixin):
@@ -34,37 +34,31 @@ index 623cde77b9..efc5768e48 100644
      @pytest.mark.slow_test
      def test_managed(self):
 diff --git a/tests/pytests/functional/states/pkgrepo/test_centos.py b/tests/pytests/functional/states/pkgrepo/test_centos.py
-index 6a84f96ac9..5f6e82d59f 100644
+index 6e99b25bc91..65107aafd5f 100644
 --- a/tests/pytests/functional/states/pkgrepo/test_centos.py
 +++ b/tests/pytests/functional/states/pkgrepo/test_centos.py
-@@ -242,7 +242,11 @@ def copr_pkgrepo_with_comments_name(pkgrepo, grains):
-         or grains["os"] == "VMware Photon OS"
-     ):
+@@ -250,7 +250,7 @@ def copr_pkgrepo_with_comments_name(pkgrepo, grains):
          pytest.skip("copr plugin not installed on {} CI".format(grains["osfinger"]))
--    if grains["os"] in ("CentOS Stream", "AlmaLinux") and grains["osmajorrelease"] == 9:
-+    if (
-+        grains["os"] in ("CentOS Stream", "AlmaLinux", "Rocky")
+     if (
+         grains["os"] in ("CentOS Stream", "AlmaLinux", "Rocky")
+-        and grains["osmajorrelease"] == 9
 +        and grains["osmajorrelease"] >= 9
-+        or grains["osfinger"] == "Amazon Linux-2023"
-+    ):
+         or grains["osfinger"] == "Amazon Linux-2023"
+     ):
          pytest.skip("No repo for {} in test COPR yet".format(grains["osfinger"]))
-     pkgrepo_name = "hello-copr"
-     try:
 diff --git a/tests/pytests/functional/states/test_pkg.py b/tests/pytests/functional/states/test_pkg.py
-index 9e5a8350ad..559a91e060 100644
+index c7babf6803b..76009ebae5c 100644
 --- a/tests/pytests/functional/states/test_pkg.py
 +++ b/tests/pytests/functional/states/test_pkg.py
-@@ -52,8 +52,8 @@ def PKG_TARGETS(grains):
-         if grains["os"] == "VMware Photon OS":
-             _PKG_TARGETS = ["wget", "zsh-html"]
+@@ -73,7 +73,7 @@ def PKG_TARGETS(grains):
+             _PKG_TARGETS = ["zsh", "pciutils"]
          elif (
--            grains["os"] in ("CentOS Stream", "AlmaLinux")
+             grains["os"] in ("CentOS Stream", "Rocky", "AlmaLinux")
 -            and grains["osmajorrelease"] == 9
-+            grains["os"] in ("CentOS Stream", "Rocky", "AlmaLinux")
 +            and grains["osmajorrelease"] >= 9
          ):
              _PKG_TARGETS = ["units", "zsh"]
          else:
 -- 
-2.50.1
+2.56.1
 

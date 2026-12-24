@@ -1,4 +1,4 @@
-From 757a2429569c2e6f5bd91f756de56a16b72a57e2 Mon Sep 17 00:00:00 2001
+From ed521495ff0fafb244b83e0873d3b075c1f765cb Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Pablo=20Su=C3=A1rez=20Hern=C3=A1ndez?=
  <psuarezhernandez@suse.com>
 Date: Fri, 4 Sep 2026 11:59:12 +0100
@@ -77,36 +77,18 @@ Co-authored-by: Yeray Gutiérrez Cedrés <yeray.gutierrez@suse.com>
 Co-authored-by: Bernhard M. Wiedemann <bwiedemann@suse.de>
 Co-authored-by: Yeray Gutiérrez Cedrés <yeray.gutierrez@suse.com>
 ---
- changelog/16084.fixed.md                 |   1 +
- changelog/70201.added.md                 |   1 +
- salt/modules/mount.py                    |  33 ++-
- salt/states/mount.py                     | 163 ++++++++-----
+ salt/modules/mount.py                    |  31 ++-
+ salt/states/mount.py                     | 118 ++++++++--
  salt/utils/mount.py                      |  61 +++++
  tests/pytests/unit/modules/test_mount.py | 132 ++++++++++-
- tests/pytests/unit/states/test_mount.py  | 282 ++++++++++++++++++++++-
- 7 files changed, 597 insertions(+), 76 deletions(-)
- create mode 100644 changelog/16084.fixed.md
- create mode 100644 changelog/70201.added.md
+ tests/pytests/unit/states/test_mount.py  | 278 ++++++++++++++++++++++-
+ 5 files changed, 587 insertions(+), 33 deletions(-)
 
-diff --git a/changelog/16084.fixed.md b/changelog/16084.fixed.md
-new file mode 100644
-index 00000000000..10486a672c4
---- /dev/null
-+++ b/changelog/16084.fixed.md
-@@ -0,0 +1 @@
-+Fixed `mount.swap` reporting "failed to activate" on every run when the swap device is given as a `UUID=`, `LABEL=`, `PARTUUID=` or `PARTLABEL=` specification, as a symlink such as `/dev/disk/by-uuid/<uuid>`, or as a device-mapper name such as `/dev/mapper/<name>`
-diff --git a/changelog/70201.added.md b/changelog/70201.added.md
-new file mode 100644
-index 00000000000..857ec4b07e6
---- /dev/null
-+++ b/changelog/70201.added.md
-@@ -0,0 +1 @@
-+Add ``resolve_canonical`` argument to different functions of the ``mount`` execution and states modules, to allow the matching mechanism for the existing fstab entries to always compare using the canonical names of the devices, even if there are defined as with ``UUID`` or other labels. This prevents the creation of duplicate entries in fstab that refer to the same device.
 diff --git a/salt/modules/mount.py b/salt/modules/mount.py
-index 869c6f2016d..570c0661a9e 100644
+index 267f820cef9..1efa5573910 100644
 --- a/salt/modules/mount.py
 +++ b/salt/modules/mount.py
-@@ -362,7 +362,7 @@ class _fstab_entry:
+@@ -361,7 +361,7 @@ class _fstab_entry:
          """
          return os.path.normcase(os.path.normpath(path))
  
@@ -115,7 +97,7 @@ index 869c6f2016d..570c0661a9e 100644
          """
          Compare potentially partial criteria against line
          """
-@@ -373,6 +373,11 @@ class _fstab_entry:
+@@ -372,6 +372,11 @@ class _fstab_entry:
                  cr_opts = sorted(value.split(","))
                  if ex_opts != cr_opts:
                      return False
@@ -127,7 +109,7 @@ index 869c6f2016d..570c0661a9e 100644
              elif entry[key] != value:
                  return False
          return True
-@@ -466,7 +471,7 @@ class _vfstab_entry:
+@@ -465,7 +470,7 @@ class _vfstab_entry:
          """
          return os.path.normcase(os.path.normpath(path))
  
@@ -136,7 +118,7 @@ index 869c6f2016d..570c0661a9e 100644
          """
          Compare potentially partial criteria against line
          """
-@@ -714,12 +719,19 @@ def vfstab(config="/etc/vfstab"):
+@@ -711,12 +716,19 @@ def vfstab(config="/etc/vfstab"):
      return fstab(config)
  
  
@@ -157,7 +139,7 @@ index 869c6f2016d..570c0661a9e 100644
      CLI Example:
  
      .. code-block:: bash
-@@ -739,7 +751,8 @@ def rm_fstab(name, device, config="/etc/fstab"):
+@@ -736,7 +748,8 @@ def rm_fstab(name, device, config="/etc/fstab"):
              for line in ifile:
                  line = salt.utils.stringutils.to_unicode(line)
                  try:
@@ -167,17 +149,15 @@ index 869c6f2016d..570c0661a9e 100644
                          modified = True
                      else:
                          lines.append(line)
-@@ -793,7 +806,8 @@ def set_fstab(
+@@ -789,6 +802,7 @@ def set_fstab(
+     config="/etc/fstab",
      test=False,
      match_on="auto",
-     not_change=False,
--    **kwargs
 +    resolve_canonical=False,
-+    **kwargs,
+     not_change=False,
+     **kwargs,
  ):
-     """
-     Verify that this mount is represented in the fstab, change the mount
-@@ -802,6 +816,13 @@ def set_fstab(
+@@ -799,6 +813,13 @@ def set_fstab(
      If the entry is found via `match_on` and `not_change` is True, the
      current line will be preserved.
  
@@ -201,7 +181,7 @@ index 869c6f2016d..570c0661a9e 100644
                          # we've matched multiple lines
                          ret = "present"
 diff --git a/salt/states/mount.py b/salt/states/mount.py
-index 97dddbe3b0a..6c04c1274eb 100644
+index 5e34944c838..35b12e8a88b 100644
 --- a/salt/states/mount.py
 +++ b/salt/states/mount.py
 @@ -39,6 +39,8 @@ import logging
@@ -213,16 +193,14 @@ index 97dddbe3b0a..6c04c1274eb 100644
  log = logging.getLogger(__name__)
  
  
-@@ -71,7 +73,8 @@ def mounted(
+@@ -70,6 +72,7 @@ def mounted(
+     extra_mount_ignore_fs_keys=None,
      extra_mount_translate_options=None,
      hidden_opts=None,
-     bind_mount_copy_active_opts=True,
--    **kwargs
 +    resolve_canonical=False,
-+    **kwargs,
+     bind_mount_copy_active_opts=True,
+     **kwargs,
  ):
-     """
-     Verify that a device is mounted
 @@ -193,6 +196,13 @@ def mounted(
          copying the options from the bind mount if it was found to be active.
  
@@ -237,7 +215,7 @@ index 97dddbe3b0a..6c04c1274eb 100644
      """
      ret = {"name": name, "changes": {}, "result": True, "comment": ""}
  
-@@ -723,6 +733,7 @@ def mounted(
+@@ -721,6 +731,7 @@ def mounted(
                      config,
                      test=True,
                      match_on=match_on,
@@ -245,7 +223,7 @@ index 97dddbe3b0a..6c04c1274eb 100644
                  )
              if out != "present":
                  ret["result"] = None
-@@ -780,6 +791,7 @@ def mounted(
+@@ -778,6 +789,7 @@ def mounted(
                      pass_num,
                      config,
                      match_on=match_on,
@@ -253,7 +231,7 @@ index 97dddbe3b0a..6c04c1274eb 100644
                  )
  
          if update_mount_cache:
-@@ -806,27 +818,51 @@ def mounted(
+@@ -804,27 +816,51 @@ def mounted(
      return ret
  
  
@@ -308,14 +286,14 @@ index 97dddbe3b0a..6c04c1274eb 100644
 -    if __salt__["file.is_link"](name):
 -        real_swap_device = __salt__["file.readlink"](name)
 -        if not real_swap_device.startswith("/"):
--            real_swap_device = "/dev/{}".format(os.path.basename(real_swap_device))
+-            real_swap_device = f"/dev/{os.path.basename(real_swap_device)}"
 -    else:
 -        real_swap_device = name
 +    real_swap_device = salt.utils.mount._resolve_canonical(name, __salt__)
  
      if real_swap_device in on_:
-         ret["comment"] = "Swap {} already active".format(name)
-@@ -836,7 +872,7 @@ def swap(name, persist=True, config="/etc/fstab"):
+         ret["comment"] = f"Swap {name} already active"
+@@ -834,7 +870,7 @@ def swap(name, persist=True, config="/etc/fstab"):
      else:
          __salt__["mount.swapon"](real_swap_device)
  
@@ -323,25 +301,17 @@ index 97dddbe3b0a..6c04c1274eb 100644
 +        on_ = _active_swaps()
  
          if real_swap_device in on_:
-             ret["comment"] = "Swap {} activated".format(name)
-@@ -860,11 +896,11 @@ def swap(name, persist=True, config="/etc/fstab"):
+             ret["comment"] = f"Swap {name} activated"
+@@ -858,7 +894,7 @@ def swap(name, persist=True, config="/etc/fstab"):
                  fstab_data[item]["device"] for item in fstab_data
              ]:
                  ret["result"] = None
 -                if name in on_:
--                    ret[
--                        "comment"
--                    ] = "Swap {} is set to be added to the fstab and to be activated".format(
--                        name
 +                if real_swap_device in on_:
-+                    ret["comment"] = (
-+                        "Swap {} is set to be added to the fstab and to be activated".format(
-+                            name
-+                        )
-                     )
-             return ret
- 
-@@ -884,7 +920,14 @@ def swap(name, persist=True, config="/etc/fstab"):
+                     ret["comment"] = (
+                         "Swap {} is set to be added to the fstab and to be activated".format(
+                             name
+@@ -882,7 +918,14 @@ def swap(name, persist=True, config="/etc/fstab"):
              # present, new, change, bad config
              # Make sure the entry is in the fstab
              out = __salt__["mount.set_fstab"](
@@ -357,7 +327,7 @@ index 97dddbe3b0a..6c04c1274eb 100644
              )
          if out == "present":
              return ret
-@@ -904,7 +947,13 @@ def swap(name, persist=True, config="/etc/fstab"):
+@@ -902,7 +945,13 @@ def swap(name, persist=True, config="/etc/fstab"):
  
  
  def unmounted(
@@ -372,7 +342,7 @@ index 97dddbe3b0a..6c04c1274eb 100644
  ):
      """
      .. versionadded:: 0.17.0
-@@ -929,6 +978,13 @@ def unmounted(
+@@ -927,6 +976,13 @@ def unmounted(
      user
          The user to own the mount; this defaults to the user salt is
          running as on the minion
@@ -386,7 +356,7 @@ index 97dddbe3b0a..6c04c1274eb 100644
      """
      ret = {"name": name, "changes": {}, "result": True, "comment": ""}
  
-@@ -1009,7 +1065,9 @@ def unmounted(
+@@ -1007,7 +1063,9 @@ def unmounted(
                  elif "AIX" in __grains__["os"]:
                      out = __salt__["mount.rm_filesystems"](name, device, config)
                  else:
@@ -397,49 +367,7 @@ index 97dddbe3b0a..6c04c1274eb 100644
                  if out is not True:
                      ret["result"] = False
                      ret["comment"] += ". Failed to persist purge"
-@@ -1050,41 +1108,6 @@ def mod_watch(name, user=None, **kwargs):
-     return ret
- 
- 
--def _convert_to(maybe_device, convert_to):
--    """
--    Convert a device name, UUID or LABEL to a device name, UUID or
--    LABEL.
--
--    Return the fs_spec required for fstab.
--
--    """
--
--    # Fast path. If we already have the information required, we can
--    # save one blkid call
--    if (
--        not convert_to
--        or (convert_to == "device" and maybe_device.startswith("/"))
--        or maybe_device.startswith("{}=".format(convert_to.upper()))
--    ):
--        return maybe_device
--
--    # Get the device information
--    if maybe_device.startswith("/"):
--        blkid = __salt__["disk.blkid"](maybe_device)
--    else:
--        blkid = __salt__["disk.blkid"](token=maybe_device)
--
--    result = None
--    if len(blkid) == 1:
--        if convert_to == "device":
--            result = next(iter(blkid))
--        else:
--            key = convert_to.upper()
--            result = "{}={}".format(key, next(iter(blkid.values()))[key])
--
--    return result
--
--
- def fstab_present(
-     name,
-     fs_file,
-@@ -1098,6 +1121,7 @@ def fstab_present(
+@@ -1096,6 +1154,7 @@ def fstab_present(
      match_on="auto",
      not_change=False,
      fs_mount=True,
@@ -447,7 +375,7 @@ index 97dddbe3b0a..6c04c1274eb 100644
  ):
      """Makes sure that a fstab mount point is present.
  
-@@ -1155,6 +1179,13 @@ def fstab_present(
+@@ -1153,6 +1212,13 @@ def fstab_present(
          parameter is set to ``True`` and the line is found, the
          original content will be preserved.
  
@@ -461,7 +389,7 @@ index 97dddbe3b0a..6c04c1274eb 100644
      """
      ret = {
          "name": name,
-@@ -1180,7 +1211,7 @@ def fstab_present(
+@@ -1178,7 +1244,7 @@ def fstab_present(
      if not fs_file == "/":
          fs_file = fs_file.rstrip("/")
  
@@ -470,7 +398,7 @@ index 97dddbe3b0a..6c04c1274eb 100644
  
      # Validate that the device is valid after the conversion
      if not fs_spec:
-@@ -1223,6 +1254,7 @@ def fstab_present(
+@@ -1221,6 +1287,7 @@ def fstab_present(
                  test=True,
                  match_on=match_on,
                  not_change=not_change,
@@ -478,7 +406,7 @@ index 97dddbe3b0a..6c04c1274eb 100644
              )
          ret["result"] = None
          if out == "present":
-@@ -1275,6 +1307,7 @@ def fstab_present(
+@@ -1273,6 +1340,7 @@ def fstab_present(
              config=config,
              match_on=match_on,
              not_change=not_change,
@@ -486,7 +414,7 @@ index 97dddbe3b0a..6c04c1274eb 100644
          )
  
      ret["result"] = True
-@@ -1305,7 +1338,9 @@ def fstab_present(
+@@ -1303,7 +1371,9 @@ def fstab_present(
      return ret
  
  
@@ -497,7 +425,7 @@ index 97dddbe3b0a..6c04c1274eb 100644
      """
      Makes sure that a fstab mount point is absent.
  
-@@ -1327,6 +1362,13 @@ def fstab_absent(name, fs_file, mount_by=None, config="/etc/fstab"):
+@@ -1325,6 +1395,13 @@ def fstab_absent(name, fs_file, mount_by=None, config="/etc/fstab"):
      config
          Place where the fstab file lives
  
@@ -511,7 +439,7 @@ index 97dddbe3b0a..6c04c1274eb 100644
      """
      ret = {
          "name": name,
-@@ -1345,7 +1387,7 @@ def fstab_absent(name, fs_file, mount_by=None, config="/etc/fstab"):
+@@ -1343,7 +1420,7 @@ def fstab_absent(name, fs_file, mount_by=None, config="/etc/fstab"):
      if not fs_file == "/":
          fs_file = fs_file.rstrip("/")
  
@@ -520,7 +448,7 @@ index 97dddbe3b0a..6c04c1274eb 100644
  
      if __grains__["os"] in ["MacOS", "Darwin"]:
          fstab_data = __salt__["mount.automaster"](config)
-@@ -1375,7 +1417,10 @@ def fstab_absent(name, fs_file, mount_by=None, config="/etc/fstab"):
+@@ -1373,7 +1450,10 @@ def fstab_absent(name, fs_file, mount_by=None, config="/etc/fstab"):
              )
          else:
              out = __salt__["mount.rm_fstab"](
@@ -533,10 +461,10 @@ index 97dddbe3b0a..6c04c1274eb 100644
  
          if out is not True:
 diff --git a/salt/utils/mount.py b/salt/utils/mount.py
-index 019cac5562b..0125d01abdd 100644
+index c09791e668e..4676decb369 100644
 --- a/salt/utils/mount.py
 +++ b/salt/utils/mount.py
-@@ -13,6 +13,10 @@ import salt.utils.yaml
+@@ -12,6 +12,10 @@ import salt.utils.yaml
  
  log = logging.getLogger(__name__)
  
@@ -547,7 +475,7 @@ index 019cac5562b..0125d01abdd 100644
  
  def _read_file(path):
      """
-@@ -54,3 +58,60 @@ def write_cache(cache, opts):
+@@ -53,3 +57,60 @@ def write_cache(cache, opts):
      except OSError:
          log.error("Failed to cache mounts", exc_info_on_loglevel=logging.DEBUG)
          return False
@@ -609,7 +537,7 @@ index 019cac5562b..0125d01abdd 100644
 +
 +    return result
 diff --git a/tests/pytests/unit/modules/test_mount.py b/tests/pytests/unit/modules/test_mount.py
-index 3a4e1d544e3..9f403686b68 100644
+index ea5feb8a5e0..ba43c27c450 100644
 --- a/tests/pytests/unit/modules/test_mount.py
 +++ b/tests/pytests/unit/modules/test_mount.py
 @@ -1,5 +1,5 @@
@@ -619,7 +547,7 @@ index 3a4e1d544e3..9f403686b68 100644
  """
  
  import logging
-@@ -894,3 +894,133 @@ def test_get_device_from_path(tmp_path):
+@@ -892,3 +892,133 @@ def test_get_device_from_path(tmp_path):
                  assert ret is None
                  ret = mount.get_device_from_path(path)
                  assert ret == "mydevice"
@@ -754,7 +682,7 @@ index 3a4e1d544e3..9f403686b68 100644
 +    written = b"".join(line for call in helper.writelines_calls() for line in call)
 +    assert written.count(b"swap") == 2, written
 diff --git a/tests/pytests/unit/states/test_mount.py b/tests/pytests/unit/states/test_mount.py
-index 382fe6d0e87..0303021534d 100644
+index 029170a0935..8ea7e320c41 100644
 --- a/tests/pytests/unit/states/test_mount.py
 +++ b/tests/pytests/unit/states/test_mount.py
 @@ -3,6 +3,7 @@ import os
@@ -1004,24 +932,20 @@ index 382fe6d0e87..0303021534d 100644
          salt_mock["disk.blkid"].assert_called_with("/dev/sda1")
  
  
-@@ -676,8 +859,8 @@ def test__convert_to_device_token():
-         "disk.blkid": MagicMock(return_value={"/dev/sda1": {"UUID": uuid}}),
+@@ -677,7 +860,7 @@ def test__convert_to_device_token():
      }
      with patch.dict(mount.__salt__, salt_mock):
--        uuid = "UUID={}".format(uuid)
+         uuid = f"UUID={uuid}"
 -        assert mount._convert_to("/dev/sda1", "uuid") == uuid
-+        uuid = f"UUID={uuid}"
 +        assert mount_utils._convert_to("/dev/sda1", "uuid", mount.__salt__) == uuid
          salt_mock["disk.blkid"].assert_called_with("/dev/sda1")
  
  
-@@ -690,8 +873,8 @@ def test__convert_to_token_device():
-         "disk.blkid": MagicMock(return_value={"/dev/sda1": {"UUID": uuid}}),
+@@ -691,7 +874,7 @@ def test__convert_to_token_device():
      }
      with patch.dict(mount.__salt__, salt_mock):
--        uuid = "UUID={}".format(uuid)
+         uuid = f"UUID={uuid}"
 -        assert mount._convert_to(uuid, "device") == "/dev/sda1"
-+        uuid = f"UUID={uuid}"
 +        assert mount_utils._convert_to(uuid, "device", mount.__salt__) == "/dev/sda1"
          salt_mock["disk.blkid"].assert_called_with(token=uuid)
  
@@ -1190,5 +1114,5 @@ index 382fe6d0e87..0303021534d 100644
 +                resolve_canonical=False,
              )
 -- 
-2.55.0
+2.56.1
 

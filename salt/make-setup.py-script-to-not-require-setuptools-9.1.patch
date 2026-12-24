@@ -1,18 +1,26 @@
-From d2b4c8170d7ff30bf33623fcbbb6ebb6d7af934e Mon Sep 17 00:00:00 2001
+From 9dd247dcb621f371f6acf810e74da85c9dc7d1e9 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Pablo=20Su=C3=A1rez=20Hern=C3=A1ndez?=
  <psuarezhernandez@suse.com>
 Date: Wed, 25 Mar 2020 13:09:52 +0000
 Subject: [PATCH] Make setup.py script to not require setuptools > 9.1
 
 ---
- setup.py | 8 --------
- 1 file changed, 8 deletions(-)
+ setup.py | 9 ---------
+ 1 file changed, 9 deletions(-)
 
 diff --git a/setup.py b/setup.py
-index e60f1b7085..8ca8a66d45 100755
+index 3a4b4a4b32a..d2be0d31e23 100755
 --- a/setup.py
 +++ b/setup.py
-@@ -632,14 +632,6 @@ class Install(install):
+@@ -20,7 +20,6 @@ from distutils.command.build import build
+ from distutils.command.clean import clean
+ from distutils.command.install_lib import install_lib
+ from distutils.errors import DistutilsArgError
+-from distutils.version import LooseVersion  # pylint: disable=blacklisted-module
+ 
+ from setuptools import setup
+ from setuptools.command.bdist_egg import bdist_egg
+@@ -647,14 +646,6 @@ class Install(install):
          install.finalize_options(self)
  
      def run(self):
@@ -28,6 +36,5 @@ index e60f1b7085..8ca8a66d45 100755
          # _version.txt in the build command
          self.distribution.running_salt_install = True
 -- 
-2.39.2
-
+2.56.1
 

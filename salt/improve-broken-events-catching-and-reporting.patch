@@ -1,4 +1,4 @@
-From 88bd54971d39b34d9728f3fe5fcb493cec3ff2fd Mon Sep 17 00:00:00 2001
+From c501b31e6223b9855932004435236e0bc5c66a6c Mon Sep 17 00:00:00 2001
 From: Victor Zhestkov <vzhestkov@suse.com>
 Date: Wed, 15 May 2024 09:22:11 +0200
 Subject: [PATCH] Improve broken events catching and reporting
@@ -9,23 +9,23 @@ Subject: [PATCH] Improve broken events catching and reporting
 
 * Add test for fire_ret_load
 ---
- salt/utils/event.py                          |  23 +++-
+ salt/utils/event.py                          |  27 +++--
  tests/pytests/unit/utils/event/test_event.py | 107 +++++++++++++++++++
- 2 files changed, 128 insertions(+), 2 deletions(-)
+ 2 files changed, 124 insertions(+), 10 deletions(-)
 
 diff --git a/salt/utils/event.py b/salt/utils/event.py
-index e6d7b00520..ef048335ae 100644
+index 0ebddb81741..a91b32b2fbb 100644
 --- a/salt/utils/event.py
 +++ b/salt/utils/event.py
-@@ -75,6 +75,7 @@ import salt.utils.platform
- import salt.utils.process
+@@ -78,6 +78,7 @@ import salt.utils.process
  import salt.utils.stringutils
  import salt.utils.zeromq
+ from salt.exceptions import SaltInvocationError
 +from salt.exceptions import SaltDeserializationError
  
  log = logging.getLogger(__name__)
  
-@@ -461,7 +462,13 @@ class SaltEvent:
+@@ -497,7 +498,13 @@ class SaltEvent:
              salt.utils.stringutils.to_bytes(TAGEND)
          )  # split tag from data
          mtag = salt.utils.stringutils.to_str(mtag)
@@ -40,7 +40,7 @@ index e6d7b00520..ef048335ae 100644
          return mtag, data
  
      def _get_match_func(self, match_type=None):
-@@ -583,6 +590,9 @@ class SaltEvent:
+@@ -620,6 +627,9 @@ class SaltEvent:
                      raise
                  else:
                      return None
@@ -49,23 +49,27 @@ index e6d7b00520..ef048335ae 100644
 +                return None
              except RuntimeError:
                  return None
- 
-@@ -889,6 +899,14 @@ class SaltEvent:
-             ret = load.get("return", {})
+             except salt.exceptions.SaltDeserializationError:
+@@ -947,14 +957,10 @@ class SaltEvent:
              retcode = load["retcode"]
  
-+        if not isinstance(ret, dict):
+         if not isinstance(ret, dict):
+-            # A failing state compilation returns a list of error strings (or
+-            # a plain string from some renderers) instead of a mapping of
+-            # per-state results, so there are no state tags to fire sub
+-            # events for.
+-            log.debug(
+-                "Skipping sub event for job %s: return is a %s, not a dict",
+-                load.get("jid"),
+-                type(ret).__name__,
 +            log.error(
 +                "Event with bad payload received from '%s': %s",
 +                load.get("id", "UNKNOWN"),
 +                "".join(ret) if isinstance(ret, list) else ret,
-+            )
-+            return
-+
-         try:
-             for tag, data in ret.items():
-                 data["retcode"] = retcode
-@@ -910,7 +928,8 @@ class SaltEvent:
+             )
+             return
+ 
+@@ -977,7 +983,8 @@ class SaltEvent:
                      )
          except Exception as exc:  # pylint: disable=broad-except
              log.error(
@@ -76,10 +80,10 @@ index e6d7b00520..ef048335ae 100644
                  exc_info_on_loglevel=logging.DEBUG,
              )
 diff --git a/tests/pytests/unit/utils/event/test_event.py b/tests/pytests/unit/utils/event/test_event.py
-index f4b6c15999..3eadfaf6ba 100644
+index e7f2ce97a88..17a92efa37a 100644
 --- a/tests/pytests/unit/utils/event/test_event.py
 +++ b/tests/pytests/unit/utils/event/test_event.py
-@@ -12,6 +12,7 @@ import salt.ext.tornado.ioloop
+@@ -13,6 +13,7 @@ import salt.ext.tornado.ioloop
  import salt.ext.tornado.iostream
  import salt.utils.event
  import salt.utils.stringutils
@@ -87,10 +91,10 @@ index f4b6c15999..3eadfaf6ba 100644
  from salt.utils.event import SaltEvent
  from tests.support.events import eventpublisher_process, eventsender_process
  from tests.support.mock import patch
-@@ -340,3 +341,109 @@ def test_master_pub_permissions(sock_dir):
-         assert bool(os.lstat(p).st_mode & stat.S_IRUSR)
-         assert not bool(os.lstat(p).st_mode & stat.S_IRGRP)
-         assert not bool(os.lstat(p).st_mode & stat.S_IROTH)
+@@ -425,3 +426,109 @@ def test_fire_ret_load_dict_return_still_fires_sub_events_69730(ret_load_event,
+     assert second_data["id"] == "minion"
+     assert second_data["success"] is False
+     assert second_data["fun"] == "state.sls"
 +
 +
 +def test_event_unpack_with_SaltDeserializationError(sock_dir):
@@ -198,5 +202,5 @@ index f4b6c15999..3eadfaf6ba 100644
 +        assert mock_log_error.mock_calls[0].args[1] == "minion_id.example.org"
 +        assert mock_log_error.mock_calls[0].args[2] == "".join(test_traceback)
 -- 
-2.45.0
+2.56.1
 

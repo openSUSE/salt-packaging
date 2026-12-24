@@ -1,4 +1,4 @@
-From da938aa8a572138b5b9b1535c5c3d69326e5194e Mon Sep 17 00:00:00 2001
+From 20cc2499e3254b3520d7607f5758c7934aa280ba Mon Sep 17 00:00:00 2001
 From: Victor Zhestkov <vzhestkov@suse.com>
 Date: Thu, 18 Jan 2024 17:02:23 +0100
 Subject: [PATCH] Improve pip target override condition with
@@ -10,24 +10,15 @@ Subject: [PATCH] Improve pip target override condition with
 
 * Add changelog entry
 ---
- changelog/65562.fixed.md               |  1 +
  salt/modules/pip.py                    |  6 ++--
  tests/pytests/unit/modules/test_pip.py | 50 +++++++++++++++++---------
- 3 files changed, 38 insertions(+), 19 deletions(-)
- create mode 100644 changelog/65562.fixed.md
+ 2 files changed, 37 insertions(+), 19 deletions(-)
 
-diff --git a/changelog/65562.fixed.md b/changelog/65562.fixed.md
-new file mode 100644
-index 0000000000..ba483b4b77
---- /dev/null
-+++ b/changelog/65562.fixed.md
-@@ -0,0 +1 @@
-+Improve the condition of overriding target for pip with VENV_PIP_TARGET environment variable.
 diff --git a/salt/modules/pip.py b/salt/modules/pip.py
-index a60bdca0bb..68a2a442a1 100644
+index 6c91910895b..f82c45cb7e1 100644
 --- a/salt/modules/pip.py
 +++ b/salt/modules/pip.py
-@@ -857,9 +857,11 @@ def install(
+@@ -846,9 +846,11 @@ def install(
          cmd.extend(["--build", build])
  
      # Use VENV_PIP_TARGET environment variable value as target
@@ -42,10 +33,10 @@ index a60bdca0bb..68a2a442a1 100644
  
      if target:
 diff --git a/tests/pytests/unit/modules/test_pip.py b/tests/pytests/unit/modules/test_pip.py
-index b7ad1ea3fd..c03e6ed292 100644
+index 9873102c231..1969883e73d 100644
 --- a/tests/pytests/unit/modules/test_pip.py
 +++ b/tests/pytests/unit/modules/test_pip.py
-@@ -1738,28 +1738,44 @@ def test_when_version_is_called_with_a_user_it_should_be_passed_to_undelying_run
+@@ -1835,28 +1835,44 @@ def test_when_version_is_called_with_a_user_it_should_be_passed_to_undelying_run
          )
  
  
@@ -108,6 +99,5 @@ index b7ad1ea3fd..c03e6ed292 100644
              expected,
              saltenv="base",
 -- 
-2.43.0
-
+2.56.1
 

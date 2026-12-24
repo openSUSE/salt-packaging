@@ -1,4 +1,4 @@
-From 794b5d1aa7b8e880e9a21940183d241c6cbde9c9 Mon Sep 17 00:00:00 2001
+From b9213b6d6ff6114a484ad4db32267cd59823a8cf Mon Sep 17 00:00:00 2001
 From: Victor Zhestkov <vzhestkov@suse.com>
 Date: Wed, 15 May 2024 09:42:23 +0200
 Subject: [PATCH] Make salt-master self recoverable on killing
@@ -12,44 +12,16 @@ Subject: [PATCH] Make salt-master self recoverable on killing
 
 * Prevent exceptions from tornado Future on closing the IPC connection
 ---
- salt/transport/ipc.py                        | 73 +++++++++++++++++---
- salt/utils/event.py                          | 21 +++++-
- tests/pytests/unit/utils/event/test_event.py | 43 ++++++++++++
- 3 files changed, 125 insertions(+), 12 deletions(-)
+ salt/transport/ipc.py                        | 66 +++++++++++++++++---
+ salt/utils/event.py                          | 21 ++++++-
+ tests/pytests/unit/utils/event/test_event.py | 43 +++++++++++++
+ 3 files changed, 121 insertions(+), 9 deletions(-)
 
 diff --git a/salt/transport/ipc.py b/salt/transport/ipc.py
-index cee100b086..6631781c5c 100644
+index 82a071b3276..20d76a2a2cc 100644
 --- a/salt/transport/ipc.py
 +++ b/salt/transport/ipc.py
-@@ -2,7 +2,6 @@
- IPC transport classes
- """
- 
--
- import errno
- import logging
- import socket
-@@ -340,7 +339,8 @@ class IPCClient:
-             try:
-                 log.trace("IPCClient: Connecting to socket: %s", self.socket_path)
-                 yield self.stream.connect(sock_addr)
--                self._connecting_future.set_result(True)
-+                if self._connecting_future is not None:
-+                    self._connecting_future.set_result(True)
-                 break
-             except Exception as e:  # pylint: disable=broad-except
-                 if self.stream.closed():
-@@ -350,7 +350,8 @@ class IPCClient:
-                     if self.stream is not None:
-                         self.stream.close()
-                         self.stream = None
--                    self._connecting_future.set_exception(e)
-+                    if self._connecting_future is not None:
-+                        self._connecting_future.set_exception(e)
-                     break
- 
-                 yield salt.ext.tornado.gen.sleep(1)
-@@ -365,7 +366,13 @@ class IPCClient:
+@@ -357,7 +357,13 @@ class IPCClient:
              return
  
          self._closing = True
@@ -64,7 +36,7 @@ index cee100b086..6631781c5c 100644
  
          log.debug("Closing %s instance", self.__class__.__name__)
  
-@@ -435,8 +442,6 @@ class IPCMessageClient(IPCClient):
+@@ -427,8 +433,6 @@ class IPCMessageClient(IPCClient):
          "close",
      ]
  
@@ -73,7 +45,7 @@ index cee100b086..6631781c5c 100644
      @salt.ext.tornado.gen.coroutine
      def send(self, msg, timeout=None, tries=None):
          """
-@@ -445,12 +450,60 @@ class IPCMessageClient(IPCClient):
+@@ -437,12 +441,60 @@ class IPCMessageClient(IPCClient):
          If the socket is not currently connected, a connection will be established.
  
          :param dict msg: The message to be sent
@@ -139,10 +111,10 @@ index cee100b086..6631781c5c 100644
  
  class IPCMessageServer(IPCServer):
 diff --git a/salt/utils/event.py b/salt/utils/event.py
-index ef048335ae..36b530d1af 100644
+index a91b32b2fbb..1313bbaf0fa 100644
 --- a/salt/utils/event.py
 +++ b/salt/utils/event.py
-@@ -270,6 +270,10 @@ class SaltEvent:
+@@ -312,6 +312,10 @@ class SaltEvent:
              # and don't read out events from the buffer on an on-going basis,
              # the buffer will grow resulting in big memory usage.
              self.connect_pub()
@@ -153,7 +125,7 @@ index ef048335ae..36b530d1af 100644
  
      @classmethod
      def __load_cache_regex(cls):
-@@ -839,10 +843,18 @@ class SaltEvent:
+@@ -895,10 +899,18 @@ class SaltEvent:
              ]
          )
          msg = salt.utils.stringutils.to_bytes(event, "utf-8")
@@ -173,8 +145,8 @@ index ef048335ae..36b530d1af 100644
                  except Exception as exc:  # pylint: disable=broad-except
                      log.debug(
                          "Publisher send failed with exception: %s",
-@@ -851,7 +863,12 @@ class SaltEvent:
-                     )
+@@ -908,7 +920,12 @@ class SaltEvent:
+                     self.close_pull()
                      raise
          else:
 -            self.io_loop.spawn_callback(self.pusher.send, msg)
@@ -188,10 +160,10 @@ index ef048335ae..36b530d1af 100644
  
      def fire_master(self, data, tag, timeout=1000):
 diff --git a/tests/pytests/unit/utils/event/test_event.py b/tests/pytests/unit/utils/event/test_event.py
-index 3eadfaf6ba..fa9e420a93 100644
+index 17a92efa37a..3618e7229f9 100644
 --- a/tests/pytests/unit/utils/event/test_event.py
 +++ b/tests/pytests/unit/utils/event/test_event.py
-@@ -447,3 +447,46 @@ def test_event_fire_ret_load():
+@@ -532,3 +532,46 @@ def test_event_fire_ret_load():
          )
          assert mock_log_error.mock_calls[0].args[1] == "minion_id.example.org"
          assert mock_log_error.mock_calls[0].args[2] == "".join(test_traceback)
@@ -239,5 +211,5 @@ index 3eadfaf6ba..fa9e420a93 100644
 +            _assert_got_event(evt2, {"data": "bar2"})
 +            assert write_calls_count == 4
 -- 
-2.45.0
+2.56.1
 

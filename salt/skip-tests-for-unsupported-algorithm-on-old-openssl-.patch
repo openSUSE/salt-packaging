@@ -1,18 +1,33 @@
-From d64311862c8cfdd7728aca504a22822df1b043c1 Mon Sep 17 00:00:00 2001
+From d6b57e68d84b0e376f306838fec186635d130334 Mon Sep 17 00:00:00 2001
 From: Victor Zhestkov <vzhestkov@suse.com>
 Date: Wed, 15 May 2024 09:48:39 +0200
 Subject: [PATCH] Skip tests for unsupported algorithm on old OpenSSL
  version
 
+Skip more tests related to old OpenSSL algorithms
+
+* Skip more tests related to old OpenSSL algorithms
+
+* Check the comment from state apply ret instead of exception
+
+---------
+
+Co-authored-by: vzhestkov <vzhestkov@suse.com>
+
+Fix x509 test fails on old openssl systems (#682)
+
+Fix x509 private key tests and test_suse on SLE12 (#684)
 ---
- .../functional/modules/test_x509_v2.py        | 51 +++++++++++++------
- 1 file changed, 35 insertions(+), 16 deletions(-)
+ .../functional/modules/test_x509_v2.py        | 98 +++++++++++++++----
+ .../pytests/functional/states/test_x509_v2.py | 37 ++++++-
+ .../scenarios/performance/test_performance.py |  4 +
+ 3 files changed, 118 insertions(+), 21 deletions(-)
 
 diff --git a/tests/pytests/functional/modules/test_x509_v2.py b/tests/pytests/functional/modules/test_x509_v2.py
-index 8da31bed9d..c060ad2971 100644
+index f36d06d51d9..4af7fade854 100644
 --- a/tests/pytests/functional/modules/test_x509_v2.py
 +++ b/tests/pytests/functional/modules/test_x509_v2.py
-@@ -9,6 +9,7 @@ from salt.utils.odict import OrderedDict
+@@ -9,6 +9,7 @@ import salt.exceptions
  try:
      import cryptography
      import cryptography.x509 as cx509
@@ -20,19 +35,24 @@ index 8da31bed9d..c060ad2971 100644
      from cryptography.hazmat.primitives import hashes
      from cryptography.hazmat.primitives.serialization import (
          load_pem_private_key,
-@@ -678,7 +679,10 @@ def crl_revoked():
+@@ -679,7 +680,15 @@ def crl_revoked():
  @pytest.mark.parametrize("algo", ["rsa", "ec", "ed25519", "ed448"])
- def test_create_certificate_self_signed(x509, algo, request):
+ def test_create_certificate_self_signed_algo(x509, algo, request):
      privkey = request.getfixturevalue(f"{algo}_privkey")
 -    res = x509.create_certificate(signing_private_key=privkey, CN="success")
 +    try:
 +        res = x509.create_certificate(signing_private_key=privkey, CN="success")
-+    except UnsupportedAlgorithm:
++    except (UnsupportedAlgorithm, NotImplementedError):
 +        pytest.skip(f"Algorithm '{algo}' is not supported on this OpenSSL version")
++    except salt.exceptions.CommandExecutionError as e:
++        if "Could not load PEM-encoded" in e.error:
++            pytest.skip(f"Algorithm '{algo}' is not supported on this OpenSSL version")
++        else:
++            raise e
      assert res.startswith("-----BEGIN CERTIFICATE-----")
      cert = _get_cert(res)
      assert cert.subject.rfc4514_string() == "CN=success"
-@@ -743,12 +747,15 @@ def test_create_certificate_raw(x509, rsa_privkey):
+@@ -759,12 +768,20 @@ def test_create_certificate_raw(x509, rsa_privkey):
  @pytest.mark.parametrize("algo", ["rsa", "ec", "ed25519", "ed448"])
  def test_create_certificate_from_privkey(x509, ca_key, ca_cert, algo, request):
      privkey = request.getfixturevalue(f"{algo}_privkey")
@@ -49,12 +69,17 @@ index 8da31bed9d..c060ad2971 100644
 +            private_key=privkey,
 +            CN="success",
 +        )
-+    except UnsupportedAlgorithm:
++    except (UnsupportedAlgorithm, NotImplementedError):
 +        pytest.skip(f"Algorithm '{algo}' is not supported on this OpenSSL version")
++    except salt.exceptions.CommandExecutionError as e:
++        if "Could not load PEM-encoded" in e.error:
++            pytest.skip(f"Algorithm '{algo}' is not supported on this OpenSSL version")
++        else:
++            raise e
      assert res.startswith("-----BEGIN CERTIFICATE-----")
      cert = _get_cert(res)
      assert cert.subject.rfc4514_string() == "CN=success"
-@@ -788,12 +795,15 @@ def test_create_certificate_from_encrypted_privkey_with_encrypted_privkey(
+@@ -804,12 +821,20 @@ def test_create_certificate_from_encrypted_privkey_with_encrypted_privkey(
  @pytest.mark.parametrize("algo", ["rsa", "ec", "ed25519", "ed448"])
  def test_create_certificate_from_pubkey(x509, ca_key, ca_cert, algo, request):
      pubkey = request.getfixturevalue(f"{algo}_pubkey")
@@ -71,47 +96,248 @@ index 8da31bed9d..c060ad2971 100644
 +            public_key=pubkey,
 +            CN="success",
 +        )
-+    except UnsupportedAlgorithm:
++    except (UnsupportedAlgorithm, NotImplementedError):
 +        pytest.skip(f"Algorithm '{algo}' is not supported on this OpenSSL version")
++    except salt.exceptions.CommandExecutionError as e:
++        if "Could not load PEM-encoded" in e.error:
++            pytest.skip(f"Algorithm '{algo}' is not supported on this OpenSSL version")
++        else:
++            raise e
      assert res.startswith("-----BEGIN CERTIFICATE-----")
      cert = _get_cert(res)
      assert cert.subject.rfc4514_string() == "CN=success"
-@@ -1329,7 +1339,10 @@ def test_create_crl_raw(x509, crl_args):
+@@ -1345,7 +1370,15 @@ def test_create_crl_raw(x509, crl_args):
  @pytest.mark.parametrize("algo", ["rsa", "ec", "ed25519", "ed448"])
  def test_create_csr(x509, algo, request):
      privkey = request.getfixturevalue(f"{algo}_privkey")
 -    res = x509.create_csr(private_key=privkey)
 +    try:
 +        res = x509.create_csr(private_key=privkey)
-+    except UnsupportedAlgorithm:
++    except (UnsupportedAlgorithm, NotImplementedError):
 +        pytest.skip(f"Algorithm '{algo}' is not supported on this OpenSSL version")
++    except salt.exceptions.CommandExecutionError as e:
++        if "Could not load PEM-encoded" in e.error:
++            pytest.skip(f"Algorithm '{algo}' is not supported on this OpenSSL version")
++        else:
++            raise e
      assert res.startswith("-----BEGIN CERTIFICATE REQUEST-----")
  
  
-@@ -1444,7 +1457,10 @@ def test_create_private_key_raw(x509):
+@@ -1411,7 +1444,10 @@ def test_create_csr_raw(x509, rsa_privkey):
+ @pytest.mark.slow_test
+ @pytest.mark.parametrize("algo", ["rsa", "ec", "ed25519", "ed448"])
+ def test_create_private_key(x509, algo):
+-    res = x509.create_private_key(algo=algo)
++    try:
++        res = x509.create_private_key(algo=algo)
++    except (UnsupportedAlgorithm, NotImplementedError):
++        pytest.skip(f"Algorithm '{algo}' is not supported on this OpenSSL version")
+     assert res.startswith("-----BEGIN PRIVATE KEY-----")
+ 
+ 
+@@ -1419,7 +1455,10 @@ def test_create_private_key(x509, algo):
+ @pytest.mark.parametrize("algo", ["rsa", "ec", "ed25519", "ed448"])
+ def test_create_private_key_with_passphrase(x509, algo):
+     passphrase = "hunter2"
+-    res = x509.create_private_key(algo=algo, passphrase=passphrase)
++    try:
++        res = x509.create_private_key(algo=algo, passphrase=passphrase)
++    except (UnsupportedAlgorithm, NotImplementedError):
++        pytest.skip(f"Algorithm '{algo}' is not supported on this OpenSSL version")
+     assert res.startswith("-----BEGIN ENCRYPTED PRIVATE KEY-----")
+     # ensure it can be loaded
+     x509.get_private_key_size(res, passphrase=passphrase)
+@@ -1427,14 +1466,22 @@ def test_create_private_key_with_passphrase(x509, algo):
+ 
+ @pytest.mark.slow_test
+ def test_create_private_key_der(x509):
+-    res = x509.create_private_key(algo="ec", encoding="der")
++    try:
++        res = x509.create_private_key(algo="ec", encoding="der")
++    except NotImplementedError:
++        pytest.skip("Algorithm 'ec' is not supported on this OpenSSL version")
+     assert base64.b64decode(res)
+ 
+ 
+ @pytest.mark.slow_test
+ @pytest.mark.parametrize("passphrase", [None, "hunter2"])
+ def test_create_private_key_pkcs12(x509, passphrase):
+-    res = x509.create_private_key(algo="ec", encoding="pkcs12", passphrase=passphrase)
++    try:
++        res = x509.create_private_key(
++            algo="ec", encoding="pkcs12", passphrase=passphrase
++        )
++    except NotImplementedError:
++        pytest.skip("Algorithm 'ec' is not supported on this OpenSSL version")
+     assert base64.b64decode(res)
+ 
+ 
+@@ -1476,7 +1523,15 @@ def test_create_private_key_raw(x509):
  )
  def test_get_private_key_size(x509, algo, expected, request):
      privkey = request.getfixturevalue(f"{algo}_privkey")
 -    res = x509.get_private_key_size(privkey)
 +    try:
 +        res = x509.get_private_key_size(privkey)
-+    except UnsupportedAlgorithm:
++    except (UnsupportedAlgorithm, NotImplementedError):
 +        pytest.skip(f"Algorithm '{algo}' is not supported on this OpenSSL version")
++    except salt.exceptions.CommandExecutionError as e:
++        if "Could not load PEM-encoded" in e.error:
++            pytest.skip(f"Algorithm '{algo}' is not supported on this OpenSSL version")
++        else:
++            raise e
      assert res == expected
  
  
-@@ -1588,7 +1604,10 @@ def test_verify_private_key(x509, ca_key, ca_cert):
+@@ -1644,7 +1699,10 @@ def test_verify_private_key_with_passphrase(x509, ca_key_enc, ca_cert):
  @pytest.mark.parametrize("algo", ["rsa", "ec", "ed25519", "ed448"])
  def test_verify_signature(x509, algo, request):
      wrong_privkey = request.getfixturevalue(f"{algo}_privkey")
 -    privkey = x509.create_private_key(algo=algo)
 +    try:
 +        privkey = x509.create_private_key(algo=algo)
-+    except UnsupportedAlgorithm:
++    except (UnsupportedAlgorithm, NotImplementedError):
 +        pytest.skip(f"Algorithm '{algo}' is not supported on this OpenSSL version")
      cert = x509.create_certificate(signing_private_key=privkey)
      assert x509.verify_signature(cert, privkey)
      assert not x509.verify_signature(cert, wrong_privkey)
+diff --git a/tests/pytests/functional/states/test_x509_v2.py b/tests/pytests/functional/states/test_x509_v2.py
+index d486ed040df..12946fb67c3 100644
+--- a/tests/pytests/functional/states/test_x509_v2.py
++++ b/tests/pytests/functional/states/test_x509_v2.py
+@@ -14,6 +14,7 @@ from tests.pytests.functional.utils.test_x509 import (  # pylint: disable=unused
+ try:
+     import cryptography
+     import cryptography.x509 as cx509
++    from cryptography.exceptions import UnsupportedAlgorithm
+     from cryptography.hazmat.primitives import hashes
+     from cryptography.hazmat.primitives.asymmetric import ec, ed448, ed25519, rsa
+     from cryptography.hazmat.primitives.serialization import (
+@@ -797,6 +798,12 @@ def existing_csr_exts(x509, csr_args, csr_args_exts, ca_key, rsa_privkey, reques
+ def existing_pk(x509, pk_args, request):
+     pk_args.update(request.param)
+     ret = x509.private_key_managed(**pk_args)
++    if ret.result == False and (
++        "UnsupportedAlgorithm" in ret.comment or "NotImplementedError" in ret.comment
++    ):
++        pytest.skip(
++            f"Algorithm '{pk_args['algo']}' is not supported on this OpenSSL version"
++        )
+     _assert_pk_basic(
+         ret,
+         pk_args.get("algo", "rsa"),
+@@ -1221,6 +1228,8 @@ def test_certificate_managed_days_valid_does_not_override_days_remaining(
+ def test_certificate_managed_privkey_change(x509, cert_args, ec_privkey, ca_key):
+     cert_args["private_key"] = ec_privkey
+     ret = x509.certificate_managed(**cert_args)
++    if ret.result == False and "NotImplementedError" in ret.comment:
++        pytest.skip("Current OpenSSL does not support 'ec' algorithm")
+     _assert_cert_basic(ret, cert_args["name"], ec_privkey, ca_key)
+     assert ret.changes["private_key"]
+ 
+@@ -1404,6 +1413,8 @@ def test_certificate_managed_wrong_ca_key(
+     cert_args["private_key"] = ec_privkey
+     cert_args["signing_private_key"] = rsa_privkey
+     ret = x509.certificate_managed(**cert_args)
++    if ret.result == False and "NotImplementedError" in ret.comment:
++        pytest.skip("Current OpenSSL does not support 'ec' algorithm")
+     assert ret.result is False
+     assert not ret.changes
+     assert "Signing private key does not match the certificate" in ret.comment
+@@ -2145,6 +2156,8 @@ def test_csr_managed_existing_invalid_version(x509, csr_args, rsa_privkey):
+ def test_csr_managed_privkey_change(x509, csr_args, ec_privkey):
+     csr_args["private_key"] = ec_privkey
+     ret = x509.csr_managed(**csr_args)
++    if ret.result == False and "NotImplementedError" in ret.comment:
++        pytest.skip("Current OpenSSL does not support 'ec' algorithm")
+     _assert_csr_basic(ret, ec_privkey)
+     assert ret.changes["private_key"]
+ 
+@@ -2377,10 +2390,15 @@ def test_private_key_managed(x509, pk_args, algo, encoding, passphrase):
+         pytest.skip(
+             "PKCS12 serialization of Edwards-curve keys requires cryptography v37"
+         )
++
+     pk_args["algo"] = algo
+     pk_args["encoding"] = encoding
+     pk_args["passphrase"] = passphrase
+     ret = x509.private_key_managed(**pk_args)
++    if ret.result == False and (
++        "UnsupportedAlgorithm" in ret.comment or "NotImplementedError" in ret.comment
++    ):
++        pytest.skip(f"Algorithm '{algo}' is not supported on this OpenSSL version")
+     _assert_pk_basic(ret, algo, encoding, passphrase)
+ 
+ 
+@@ -2389,6 +2407,8 @@ def test_private_key_managed_keysize(x509, pk_args, algo, keysize):
+     pk_args["algo"] = algo
+     pk_args["keysize"] = keysize
+     ret = x509.private_key_managed(**pk_args)
++    if ret.result == False and "NotImplementedError" in ret.comment:
++        pytest.skip("Current OpenSSL does not support 'ec' algorithm")
+     pk = _assert_pk_basic(ret, algo)
+     assert pk.key_size == keysize
+ 
+@@ -2408,6 +2428,12 @@ def test_private_key_managed_keysize(x509, pk_args, algo, keysize):
+ )
+ def test_private_key_managed_existing(x509, pk_args):
+     ret = x509.private_key_managed(**pk_args)
++    if ret.result == False and (
++        "UnsupportedAlgorithm" in ret.comment or "NotImplementedError" in ret.comment
++    ):
++        pytest.skip(
++            f"Algorithm '{pk_args['algo']}' is not supported on this OpenSSL version"
++        )
+     _assert_not_changed(ret)
+ 
+ 
+@@ -2450,6 +2476,8 @@ def test_private_key_managed_existing_new_with_passphrase_change(x509, pk_args):
+ def test_private_key_managed_algo_change(x509, pk_args):
+     pk_args["algo"] = "ed25519"
+     ret = x509.private_key_managed(**pk_args)
++    if ret.result == False and "UnsupportedAlgorithm" in ret.comment:
++        pytest.skip("Algorithm 'ed25519' is not supported on this OpenSSL version")
+     _assert_pk_basic(ret, "ed25519")
+ 
+ 
+@@ -2647,6 +2675,8 @@ def test_private_key_managed_follow_symlinks_changes(
+     pk_args["encoding"] = encoding
+     pk_args["algo"] = "ec"
+     ret = x509.private_key_managed(**pk_args)
++    if ret.result == False and "NotImplementedError" in ret.comment:
++        pytest.skip("Current OpenSSL does not support 'ec' algorithm")
+     assert ret.changes
+     assert pathlib.Path(ret.name).is_symlink() == follow
+ 
+@@ -2995,7 +3025,12 @@ def _get_cert(cert, encoding="pem", passphrase=None):
+ def _belongs_to(cert_or_pubkey, privkey):
+     if isinstance(cert_or_pubkey, cx509.Certificate):
+         cert_or_pubkey = cert_or_pubkey.public_key()
+-    return x509util.is_pair(cert_or_pubkey, x509util.load_privkey(privkey))
++    try:
++        return x509util.is_pair(cert_or_pubkey, x509util.load_privkey(privkey))
++    except NotImplementedError:
++        pytest.skip(
++            "This OpenSSL version does not support current cryptographic algorithm"
++        )
+ 
+ 
+ def _signed_by(cert, privkey):
+diff --git a/tests/pytests/scenarios/performance/test_performance.py b/tests/pytests/scenarios/performance/test_performance.py
+index f8ebd7eb26d..ecce3c76dc5 100644
+--- a/tests/pytests/scenarios/performance/test_performance.py
++++ b/tests/pytests/scenarios/performance/test_performance.py
+@@ -15,6 +15,10 @@ log = logging.getLogger(__name__)
+ 
+ pytestmark = [
+     pytest.mark.skip_on_photonos,
++    pytest.mark.skipif(
++        os.environ.get("GITHUB_ACTIONS", "") == "true",
++        reason="Cannot spawn containers in GH actions run",
++    ),
+     pytest.mark.skip_if_binaries_missing("docker"),
+ ]
+ 
 -- 
-2.45.0
+2.56.1
 

@@ -1,4 +1,4 @@
-From 90236c844cfce7da8beb7a570be19a8677c60820 Mon Sep 17 00:00:00 2001
+From cb1bc90334ce038e6e3df10bf2b7c8f8fd1976fb Mon Sep 17 00:00:00 2001
 From: Victor Zhestkov <vzhestkov@suse.com>
 Date: Tue, 12 Apr 2022 10:06:43 +0300
 Subject: [PATCH] Prevent affection of SSH.opts with LazyLoader
@@ -19,7 +19,7 @@ Adjust unit tests
  4 files changed, 26 insertions(+), 21 deletions(-)
 
 diff --git a/salt/client/ssh/__init__.py b/salt/client/ssh/__init__.py
-index a527c03de6..d5a679821e 100644
+index cb58e2573b6..4eaeb0589fe 100644
 --- a/salt/client/ssh/__init__.py
 +++ b/salt/client/ssh/__init__.py
 @@ -224,15 +224,16 @@ class SSH(MultiprocessingStateMixin):
@@ -51,7 +51,7 @@ index a527c03de6..d5a679821e 100644
          self.tgt_type = (
              self.opts["selected_target_option"]
              if self.opts["selected_target_option"]
-@@ -339,6 +340,9 @@ class SSH(MultiprocessingStateMixin):
+@@ -346,6 +347,9 @@ class SSH(MultiprocessingStateMixin):
              self.opts["cachedir"], "salt-ssh.session.lock"
          )
          self.ssh_session_grace_time = int(self.opts.get("ssh_session_grace_time", 1))
@@ -61,7 +61,7 @@ index a527c03de6..d5a679821e 100644
  
      # __setstate__ and __getstate__ are only used on spawning platforms.
      def __setstate__(self, state):
-@@ -607,7 +611,6 @@ class SSH(MultiprocessingStateMixin):
+@@ -650,7 +654,6 @@ class SSH(MultiprocessingStateMixin):
          Spin up the needed threads or processes and execute the subsequent
          routines
          """
@@ -69,7 +69,7 @@ index a527c03de6..d5a679821e 100644
          que = multiprocessing.Queue()
          running = {}
          targets_queue = deque(self.targets.keys())
-@@ -618,7 +621,7 @@ class SSH(MultiprocessingStateMixin):
+@@ -661,7 +664,7 @@ class SSH(MultiprocessingStateMixin):
              if not self.targets:
                  log.error("No matching targets found in roster.")
                  break
@@ -78,7 +78,7 @@ index a527c03de6..d5a679821e 100644
                  if targets_queue:
                      host = targets_queue.popleft()
                  else:
-@@ -682,7 +685,7 @@ class SSH(MultiprocessingStateMixin):
+@@ -726,7 +729,7 @@ class SSH(MultiprocessingStateMixin):
                      continue
                  args = (
                      que,
@@ -87,7 +87,7 @@ index a527c03de6..d5a679821e 100644
                      host,
                      self.targets[host],
                      mine,
-@@ -776,7 +779,7 @@ class SSH(MultiprocessingStateMixin):
+@@ -818,7 +821,7 @@ class SSH(MultiprocessingStateMixin):
              if len(rets) >= len(self.targets):
                  break
              # Sleep when limit or all threads started
@@ -97,7 +97,7 @@ index a527c03de6..d5a679821e 100644
              ) >= len(running):
                  time.sleep(0.1)
 diff --git a/tests/pytests/unit/client/ssh/test_password.py b/tests/pytests/unit/client/ssh/test_password.py
-index 8a7794d2f4..0ca28d022e 100644
+index 71130691812..f57464edb9d 100644
 --- a/tests/pytests/unit/client/ssh/test_password.py
 +++ b/tests/pytests/unit/client/ssh/test_password.py
 @@ -27,6 +27,8 @@ def test_password_failure(temp_salt_master, tmp_path):
@@ -109,7 +109,7 @@ index 8a7794d2f4..0ca28d022e 100644
      opts["arg"] = []
      roster = str(tmp_path / "roster")
      handle_ssh_ret = [
-@@ -44,7 +46,7 @@ def test_password_failure(temp_salt_master, tmp_path):
+@@ -47,7 +49,7 @@ def test_password_failure(temp_salt_master, tmp_path):
          "salt.client.ssh.SSH.handle_ssh", MagicMock(return_value=handle_ssh_ret)
      ), patch("salt.client.ssh.SSH.key_deploy", MagicMock(return_value=expected)), patch(
          "salt.output.display_output", display_output
@@ -119,23 +119,23 @@ index 8a7794d2f4..0ca28d022e 100644
          ret = next(client.run_iter())
          with pytest.raises(SystemExit):
 diff --git a/tests/pytests/unit/client/ssh/test_return_events.py b/tests/pytests/unit/client/ssh/test_return_events.py
-index 1f0b0dbf33..18714741b9 100644
+index 382a7b2e57a..f8c03a0d415 100644
 --- a/tests/pytests/unit/client/ssh/test_return_events.py
 +++ b/tests/pytests/unit/client/ssh/test_return_events.py
-@@ -43,7 +43,7 @@ def test_not_missing_fun_calling_wfuncs(temp_salt_master, tmp_path):
+@@ -41,7 +41,7 @@ def test_not_missing_fun_calling_wfuncs(temp_salt_master, tmp_path):
          assert "localhost" in ret
          assert "fun" in ret["localhost"]
          client.run()
 -    display_output.assert_called_once_with(expected, "nested", opts)
 +    display_output.assert_called_once_with(expected, "nested", client.opts)
-     assert ret is handle_ssh_ret[0]
+     assert ret is handle_ssh_ret[0][0]
      assert len(client.event.fire_event.call_args_list) == 2
      assert "fun" in client.event.fire_event.call_args_list[0][0][0]
 diff --git a/tests/pytests/unit/client/ssh/test_ssh.py b/tests/pytests/unit/client/ssh/test_ssh.py
-index 2be96ab195..377aad9998 100644
+index e538040ed4d..bd2df214882 100644
 --- a/tests/pytests/unit/client/ssh/test_ssh.py
 +++ b/tests/pytests/unit/client/ssh/test_ssh.py
-@@ -148,7 +148,7 @@ def test_expand_target_ip_address(opts, roster):
+@@ -179,7 +179,7 @@ def test_expand_target_ip_address(opts, roster):
          MagicMock(return_value=salt.utils.yaml.safe_load(roster)),
      ):
          client._expand_target()
@@ -144,7 +144,7 @@ index 2be96ab195..377aad9998 100644
  
  
  def test_expand_target_no_host(opts, tmp_path):
-@@ -171,7 +171,7 @@ def test_expand_target_no_host(opts, tmp_path):
+@@ -202,7 +202,7 @@ def test_expand_target_no_host(opts, tmp_path):
      assert opts["tgt"] == user + host
      with patch("salt.roster.get_roster_file", MagicMock(return_value=roster_file)):
          client._expand_target()
@@ -153,7 +153,7 @@ index 2be96ab195..377aad9998 100644
  
  
  def test_expand_target_dns(opts, roster):
-@@ -192,7 +192,7 @@ def test_expand_target_dns(opts, roster):
+@@ -223,7 +223,7 @@ def test_expand_target_dns(opts, roster):
          MagicMock(return_value=salt.utils.yaml.safe_load(roster)),
      ):
          client._expand_target()
@@ -162,7 +162,7 @@ index 2be96ab195..377aad9998 100644
  
  
  def test_expand_target_no_user(opts, roster):
-@@ -204,7 +204,7 @@ def test_expand_target_no_user(opts, roster):
+@@ -235,7 +235,7 @@ def test_expand_target_no_user(opts, roster):
  
      with patch("salt.utils.network.is_reachable_host", MagicMock(return_value=False)):
          client = ssh.SSH(opts)
@@ -171,7 +171,7 @@ index 2be96ab195..377aad9998 100644
  
      with patch(
          "salt.roster.get_roster_file", MagicMock(return_value="/etc/salt/roster")
-@@ -213,7 +213,7 @@ def test_expand_target_no_user(opts, roster):
+@@ -244,7 +244,7 @@ def test_expand_target_no_user(opts, roster):
          MagicMock(return_value=salt.utils.yaml.safe_load(roster)),
      ):
          client._expand_target()
@@ -180,25 +180,25 @@ index 2be96ab195..377aad9998 100644
  
  
  def test_update_targets_ip_address(opts):
-@@ -228,7 +228,7 @@ def test_update_targets_ip_address(opts):
+@@ -259,7 +259,7 @@ def test_update_targets_ip_address(opts):
          client = ssh.SSH(opts)
      assert opts["tgt"] == user + host
      client._update_targets()
 -    assert opts["tgt"] == host
 +    assert client.opts["tgt"] == host
-     assert client.targets[host]["user"] == user.split("@")[0]
+     assert client.targets[host]["user"] == user.split("@", maxsplit=1)[0]
  
  
-@@ -244,7 +244,7 @@ def test_update_targets_dns(opts):
+@@ -275,7 +275,7 @@ def test_update_targets_dns(opts):
          client = ssh.SSH(opts)
      assert opts["tgt"] == user + host
      client._update_targets()
 -    assert opts["tgt"] == host
 +    assert client.opts["tgt"] == host
-     assert client.targets[host]["user"] == user.split("@")[0]
+     assert client.targets[host]["user"] == user.split("@", maxsplit=1)[0]
  
  
-@@ -259,7 +259,7 @@ def test_update_targets_no_user(opts):
+@@ -290,7 +290,7 @@ def test_update_targets_no_user(opts):
          client = ssh.SSH(opts)
      assert opts["tgt"] == host
      client._update_targets()
@@ -207,25 +207,25 @@ index 2be96ab195..377aad9998 100644
  
  
  def test_update_expand_target_dns(opts, roster):
-@@ -281,7 +281,7 @@ def test_update_expand_target_dns(opts, roster):
+@@ -312,7 +312,7 @@ def test_update_expand_target_dns(opts, roster):
      ):
          client._expand_target()
      client._update_targets()
 -    assert opts["tgt"] == host
 +    assert client.opts["tgt"] == host
-     assert client.targets[host]["user"] == user.split("@")[0]
+     assert client.targets[host]["user"] == user.split("@", maxsplit=1)[0]
  
  
-@@ -299,7 +299,7 @@ def test_parse_tgt(opts):
+@@ -330,7 +330,7 @@ def test_parse_tgt(opts):
          client = ssh.SSH(opts)
          assert client.parse_tgt["hostname"] == host
-         assert client.parse_tgt["user"] == user.split("@")[0]
+         assert client.parse_tgt["user"] == user.split("@", maxsplit=1)[0]
 -        assert opts.get("ssh_cli_tgt") == user + host
 +        assert client.opts.get("ssh_cli_tgt") == user + host
  
  
  def test_parse_tgt_no_user(opts):
-@@ -316,7 +316,7 @@ def test_parse_tgt_no_user(opts):
+@@ -347,7 +347,7 @@ def test_parse_tgt_no_user(opts):
          client = ssh.SSH(opts)
          assert client.parse_tgt["hostname"] == host
          assert client.parse_tgt["user"] == opts["ssh_user"]
@@ -235,6 +235,5 @@ index 2be96ab195..377aad9998 100644
  
  def test_extra_filerefs(tmp_path, opts):
 -- 
-2.39.2
-
+2.56.1
 

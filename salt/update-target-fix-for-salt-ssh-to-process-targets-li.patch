@@ -1,8 +1,8 @@
-From b6bf7e1cb3efedbb651b7d6c5f36b73d88cfa1c0 Mon Sep 17 00:00:00 2001
+From 3c06e0bce7cdb7cb0b65c100a9a9f5e086104f8c Mon Sep 17 00:00:00 2001
 From: Victor Zhestkov <35733135+vzhestkov@users.noreply.github.com>
 Date: Fri, 9 Apr 2021 16:01:32 +0300
-Subject: [PATCH] Update target fix for salt-ssh to process targets list
- (bsc#1179831) (#336)
+Subject: [PATCH] Update target fix for salt-ssh to process targets
+ list (bsc#1179831) (#336)
 
 * Update target fix for salt-ssh to process targets list (bsc#1179831)
 
@@ -14,10 +14,10 @@ Regression fix of salt-ssh on processing targets (#353)
  1 file changed, 29 insertions(+), 17 deletions(-)
 
 diff --git a/salt/client/ssh/__init__.py b/salt/client/ssh/__init__.py
-index 049baff51a..19089ce8ad 100644
+index a49b22e11a9..e5fa2c54938 100644
 --- a/salt/client/ssh/__init__.py
 +++ b/salt/client/ssh/__init__.py
-@@ -338,7 +338,7 @@ class SSH(MultiprocessingStateMixin):
+@@ -347,7 +347,7 @@ class SSH(MultiprocessingStateMixin):
          if not self.opts.get("ssh_cli_tgt"):
              self.opts["ssh_cli_tgt"] = self.opts.get("tgt", "")
          hostname = self.opts.get("ssh_cli_tgt", "")
@@ -26,7 +26,7 @@ index 049baff51a..19089ce8ad 100644
              user, hostname = hostname.split("@", 1)
          else:
              user = self.opts.get("ssh_user")
-@@ -393,7 +393,7 @@ class SSH(MultiprocessingStateMixin):
+@@ -402,7 +402,7 @@ class SSH(MultiprocessingStateMixin):
                              self.__parsed_rosters[self.ROSTER_UPDATE_FLAG] = False
                              return
  
@@ -35,7 +35,7 @@ index 049baff51a..19089ce8ad 100644
          """
          Update default flat roster with the passed in information.
          :return:
-@@ -407,8 +407,8 @@ class SSH(MultiprocessingStateMixin):
+@@ -416,8 +416,8 @@ class SSH(MultiprocessingStateMixin):
                          "    host: {hostname}\n    user: {user}\n    passwd: {passwd}\n".format(
                              s_user=getpass.getuser(),
                              s_time=datetime.datetime.utcnow().isoformat(),
@@ -46,7 +46,7 @@ index 049baff51a..19089ce8ad 100644
                              passwd=self.opts.get("ssh_passwd", ""),
                          )
                      )
-@@ -425,20 +425,32 @@ class SSH(MultiprocessingStateMixin):
+@@ -434,20 +434,32 @@ class SSH(MultiprocessingStateMixin):
          Uptade targets in case hostname was directly passed without the roster.
          :return:
          """
@@ -93,6 +93,5 @@ index 049baff51a..19089ce8ad 100644
      def get_pubkey(self):
          """
 -- 
-2.39.2
-
+2.56.1
 

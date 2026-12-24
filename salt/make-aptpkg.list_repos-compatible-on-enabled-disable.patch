@@ -1,4 +1,4 @@
-From f9731227e7af0b1bf0a54993e0cac890225517f6 Mon Sep 17 00:00:00 2001
+From dc956046da3f3bd903be3fb240474e0efc8378bf Mon Sep 17 00:00:00 2001
 From: Bo Maryniuk <bo@suse.de>
 Date: Fri, 16 Nov 2018 10:54:12 +0100
 Subject: [PATCH] Make aptpkg.list_repos compatible on enabled/disabled
@@ -9,10 +9,10 @@ Subject: [PATCH] Make aptpkg.list_repos compatible on enabled/disabled
  1 file changed, 3 insertions(+)
 
 diff --git a/salt/modules/aptpkg.py b/salt/modules/aptpkg.py
-index f68b1907e8..8e89744b5e 100644
+index 506784436e7..e6e122b05c9 100644
 --- a/salt/modules/aptpkg.py
 +++ b/salt/modules/aptpkg.py
-@@ -1919,6 +1919,9 @@ def list_repos(**kwargs):
+@@ -1987,6 +1987,9 @@ def list_repos(**kwargs):
          repo["file"] = source.file
          repo["comps"] = getattr(source, "comps", [])
          repo["disabled"] = source.disabled
@@ -23,6 +23,5 @@ index f68b1907e8..8e89744b5e 100644
          repo["type"] = source.type
          repo["uri"] = source.uri
 -- 
-2.39.2
-
+2.56.1
 

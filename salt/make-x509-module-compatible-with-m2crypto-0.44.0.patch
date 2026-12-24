@@ -1,4 +1,4 @@
-From 24868ea86fa1dd59ee41ce28707917e61d55be2f Mon Sep 17 00:00:00 2001
+From 77966a9d9c9fe87bfb72e8b744b676eb35b2d499 Mon Sep 17 00:00:00 2001
 From: Victor Zhestkov <vzhestkov@suse.com>
 Date: Mon, 10 Mar 2025 13:25:06 +0100
 Subject: [PATCH] Make x509 module compatible with M2Crypto 0.44.0
@@ -8,10 +8,10 @@ Subject: [PATCH] Make x509 module compatible with M2Crypto 0.44.0
  1 file changed, 8 insertions(+), 2 deletions(-)
 
 diff --git a/salt/modules/x509.py b/salt/modules/x509.py
-index 6699a5d363..9687f63d1b 100644
+index 14a4a3bc3d6..007b13ca7a5 100644
 --- a/salt/modules/x509.py
 +++ b/salt/modules/x509.py
-@@ -42,8 +42,14 @@ from salt.utils.odict import OrderedDict
+@@ -42,8 +42,14 @@ from salt.state import STATE_INTERNAL_KEYWORDS as _STATE_INTERNAL_KEYWORDS
  
  try:
      import M2Crypto
@@ -37,5 +37,5 @@ index 6699a5d363..9687f63d1b 100644
      )
  
 -- 
-2.48.1
+2.56.1
 

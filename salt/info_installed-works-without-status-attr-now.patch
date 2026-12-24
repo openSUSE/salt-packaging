@@ -1,4 +1,4 @@
-From 01a670dad69e03bd8bf2da76a6a81e847af20aab Mon Sep 17 00:00:00 2001
+From 5b8991963bbc9a7c3585cefce800268cfefe6dd7 Mon Sep 17 00:00:00 2001
 From: Alexander Graul <agraul@suse.com>
 Date: Tue, 25 Jan 2022 17:12:47 +0100
 Subject: [PATCH] info_installed works without status attr now
@@ -12,10 +12,10 @@ detect if a package was installed or not. Now info_installed adds the
  2 files changed, 27 insertions(+)
 
 diff --git a/salt/modules/aptpkg.py b/salt/modules/aptpkg.py
-index 938e37cc9e..3289f6604d 100644
+index 847ce967d8f..890a8b10713 100644
 --- a/salt/modules/aptpkg.py
 +++ b/salt/modules/aptpkg.py
-@@ -3461,6 +3461,15 @@ def info_installed(*names, **kwargs):
+@@ -3519,6 +3519,15 @@ def info_installed(*names, **kwargs):
      failhard = kwargs.pop("failhard", True)
      kwargs.pop("errors", None)  # Only for compatibility with RPM
      attr = kwargs.pop("attr", None)  # Package attributes to return
@@ -32,10 +32,10 @@ index 938e37cc9e..3289f6604d 100644
          "all_versions", False
      )  # This is for backward compatible structure only
 diff --git a/tests/pytests/unit/modules/test_aptpkg.py b/tests/pytests/unit/modules/test_aptpkg.py
-index 4226957eeb..eb72447c3a 100644
+index 8497cbeaa1b..c2a6f731caf 100644
 --- a/tests/pytests/unit/modules/test_aptpkg.py
 +++ b/tests/pytests/unit/modules/test_aptpkg.py
-@@ -385,6 +385,24 @@ def test_info_installed_attr(lowpkg_info_var):
+@@ -617,6 +617,24 @@ def test_info_installed_attr(lowpkg_info_var):
          assert ret["wget"] == expected_pkg
  
  
@@ -61,6 +61,5 @@ index 4226957eeb..eb72447c3a 100644
      """
      Test info_installed 'all_versions'.
 -- 
-2.39.2
-
+2.56.1
 

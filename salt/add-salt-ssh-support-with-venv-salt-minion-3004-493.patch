@@ -1,4 +1,4 @@
-From 3fd6c0c6793632c819fb5f8fb3b3538463eaaccc Mon Sep 17 00:00:00 2001
+From 90ee9e09f9e906cc3a17bb3cc436d1e2fb1b50d4 Mon Sep 17 00:00:00 2001
 From: Victor Zhestkov <vzhestkov@suse.com>
 Date: Thu, 24 Feb 2022 16:52:24 +0300
 Subject: [PATCH] Add salt-ssh support with venv-salt-minion - 3004
@@ -27,8 +27,6 @@ This fix reduces the size of the response in DEBUG logging
 
 * Make ssh session grace time configurable
 
-* Prevent possible segfault by GC
-
 * Revert "Avoid race condition on loading roster modules"
 
 This reverts commit 8ff822a162cc494d3528184aef983ad20e09f4e2.
@@ -53,20 +51,35 @@ to prevent empty event returns due to improperly detecting
 the child process as failed
 
 * Do not run pre flight script for raw_shell
+
+Prevent shell injection via pre_flight_script_args (#497)
+
+Add tests around preflight script args
+
+Readjust logic to validate script args
+
+Use RLock to prevent issues in single threads
+
+Fix regression with depending client.ssh on psutil (bsc#1197533)
+
+Fix ownership of salt thin directory when using the Salt Bundle
+
+Use RLock to avoid deadlocks in salt-ssh
 ---
- salt/_logging/impl.py          |  55 +++++++-----
- salt/client/ssh/__init__.py    | 157 ++++++++++++++++++++++++++++-----
- salt/client/ssh/client.py      |   7 +-
- salt/client/ssh/shell.py       |   8 ++
- salt/client/ssh/ssh_py_shim.py | 108 +++++++++++++----------
- salt/loader/__init__.py        |  31 ++++++-
- salt/netapi/__init__.py        |   3 +-
- salt/roster/__init__.py        |   6 +-
- tests/unit/test_loader.py      |   2 +-
- 9 files changed, 278 insertions(+), 99 deletions(-)
+ salt/_logging/impl.py                     |   8 ++
+ salt/client/ssh/__init__.py               | 162 +++++++++++++++++++---
+ salt/client/ssh/client.py                 |   7 +-
+ salt/client/ssh/shell.py                  |   8 ++
+ salt/client/ssh/ssh_py_shim.py            | 131 +++++++++++------
+ salt/loader/__init__.py                   |  31 ++++-
+ salt/netapi/__init__.py                   |   3 +-
+ salt/roster/__init__.py                   |   4 +-
+ tests/pytests/unit/client/ssh/test_ssh.py |  30 +++-
+ tests/unit/test_loader.py                 |   2 +-
+ 10 files changed, 303 insertions(+), 83 deletions(-)
 
 diff --git a/salt/_logging/impl.py b/salt/_logging/impl.py
-index cc18f49a9e..e050f43caf 100644
+index 7b35b99a27d..c5eecb08c48 100644
 --- a/salt/_logging/impl.py
 +++ b/salt/_logging/impl.py
 @@ -14,6 +14,7 @@ import re
@@ -83,87 +96,33 @@ index cc18f49a9e..e050f43caf 100644
  
 +# LOG_LOCK is used to prevent deadlocks on using logging
 +# in combination with multiprocessing with salt-api
-+LOG_LOCK = threading.Lock()
++LOG_LOCK = threading.RLock()
 +
  
  class SaltLogRecord(logging.LogRecord):
      def __init__(self, *args, **kwargs):
-@@ -270,27 +275,35 @@ class SaltLoggingClass(LOGGING_LOGGER_CLASS, metaclass=LoggingMixinMeta):
-         else:
-             extra["exc_info_on_loglevel"] = exc_info_on_loglevel
+@@ -298,6 +303,7 @@ class SaltLoggingClass(LOGGING_LOGGER_CLASS, metaclass=LoggingMixinMeta):
+         stacklevel = stacklevel + 1
  
--        if sys.version_info < (3, 8):
--            LOGGING_LOGGER_CLASS._log(
--                self,
--                level,
--                msg,
--                args,
--                exc_info=exc_info,
--                extra=extra,
--                stack_info=stack_info,
--            )
--        else:
--            LOGGING_LOGGER_CLASS._log(
--                self,
--                level,
--                msg,
--                args,
--                exc_info=exc_info,
--                extra=extra,
--                stack_info=stack_info,
--                stacklevel=stacklevel,
--            )
-+        try:
+         try:
 +            LOG_LOCK.acquire()
-+            if sys.version_info < (3,):
-+                LOGGING_LOGGER_CLASS._log(
-+                    self, level, msg, args, exc_info=exc_info, extra=extra
-+                )
-+            elif sys.version_info < (3, 8):
-+                LOGGING_LOGGER_CLASS._log(
-+                    self,
-+                    level,
-+                    msg,
-+                    args,
-+                    exc_info=exc_info,
-+                    extra=extra,
-+                    stack_info=stack_info,
-+                )
-+            else:
-+                LOGGING_LOGGER_CLASS._log(
-+                    self,
-+                    level,
-+                    msg,
-+                    args,
-+                    exc_info=exc_info,
-+                    extra=extra,
-+                    stack_info=stack_info,
-+                    stacklevel=stacklevel,
-+                )
+             LOGGING_LOGGER_CLASS._log(
+                 self,
+                 level,
+@@ -320,6 +326,8 @@ class SaltLoggingClass(LOGGING_LOGGER_CLASS, metaclass=LoggingMixinMeta):
+                 extra=extra,
+                 stack_info=stack_info,
+             )
 +        finally:
 +            LOG_LOCK.release()
  
      def makeRecord(
          self,
 diff --git a/salt/client/ssh/__init__.py b/salt/client/ssh/__init__.py
-index 19089ce8ad..e6837df4e5 100644
+index e5fa2c54938..f2e9f08faef 100644
 --- a/salt/client/ssh/__init__.py
 +++ b/salt/client/ssh/__init__.py
-@@ -6,11 +6,13 @@ import base64
- import binascii
- import copy
- import datetime
-+import gc
- import getpass
- import hashlib
- import logging
- import multiprocessing
- import os
-+import psutil
- import queue
- import re
- import shlex
-@@ -20,6 +22,7 @@ import tarfile
+@@ -22,6 +22,7 @@ import tarfile
  import tempfile
  import time
  import uuid
@@ -171,7 +130,7 @@ index 19089ce8ad..e6837df4e5 100644
  
  import salt.client.ssh.shell
  import salt.client.ssh.wrapper
-@@ -47,6 +50,7 @@ import salt.utils.url
+@@ -49,6 +50,7 @@ import salt.utils.url
  import salt.utils.verify
  from salt._logging import LOG_LEVELS
  from salt._logging.mixins import MultiprocessingStateMixin
@@ -179,11 +138,11 @@ index 19089ce8ad..e6837df4e5 100644
  from salt.template import compile_template
  from salt.utils.process import Process
  from salt.utils.zeromq import zmq
-@@ -146,15 +150,26 @@ if [ "$SUDO" ] && [ "$SUDO_USER" ]
+@@ -148,15 +150,26 @@ if [ "$SUDO" ] && [ "$SUDO_USER" ]
  then SUDO="$SUDO -u $SUDO_USER"
  fi
  EX_PYTHON_INVALID={EX_THIN_PYTHON_INVALID}
--PYTHON_CMDS="python3 /usr/libexec/platform-python python27 python2.7 python26 python2.6 python2 python"
+-PYTHON_CMDS="python3 python27 python2.7 python26 python2.6 python2 python /usr/libexec/platform-python"
 +set +x
 +SSH_PY_CODE='import base64;
 +                   exec(base64.b64decode("""{{SSH_PY_CODE}}""").decode("utf-8"))'
@@ -207,7 +166,7 @@ index 19089ce8ad..e6837df4e5 100644
              ex_vars="'PATH', 'LD_LIBRARY_PATH', 'MANPATH', \
                     'XDG_DATA_DIRS', 'PKG_CONFIG_PATH'"
              export `$py_cmd -c \
-@@ -166,13 +181,9 @@ do
+@@ -168,13 +181,9 @@ do
              exec $SUDO PATH=$PATH LD_LIBRARY_PATH=$LD_LIBRARY_PATH \
                       MANPATH=$MANPATH XDG_DATA_DIRS=$XDG_DATA_DIRS \
                       PKG_CONFIG_PATH=$PKG_CONFIG_PATH \
@@ -223,7 +182,7 @@ index 19089ce8ad..e6837df4e5 100644
          fi
          exit 0
      else
-@@ -189,6 +200,9 @@ EOF'''.format(
+@@ -191,6 +200,9 @@ EOF'''.format(
      ]
  )
  
@@ -233,7 +192,7 @@ index 19089ce8ad..e6837df4e5 100644
  if not salt.utils.platform.is_windows() and not salt.utils.platform.is_junos():
      shim_file = os.path.join(os.path.dirname(__file__), "ssh_py_shim.py")
      if not os.path.exists(shim_file):
-@@ -209,7 +223,7 @@ class SSH(MultiprocessingStateMixin):
+@@ -211,7 +223,7 @@ class SSH(MultiprocessingStateMixin):
  
      ROSTER_UPDATE_FLAG = "#__needs_update"
  
@@ -242,7 +201,7 @@ index 19089ce8ad..e6837df4e5 100644
          self.__parsed_rosters = {SSH.ROSTER_UPDATE_FLAG: True}
          pull_sock = os.path.join(opts["sock_dir"], "master_event_pull.ipc")
          if os.path.exists(pull_sock) and zmq:
-@@ -236,7 +250,9 @@ class SSH(MultiprocessingStateMixin):
+@@ -238,7 +250,9 @@ class SSH(MultiprocessingStateMixin):
              else "glob"
          )
          self._expand_target()
@@ -253,7 +212,7 @@ index 19089ce8ad..e6837df4e5 100644
          self.targets = self.roster.targets(self.opts["tgt"], self.tgt_type)
          if not self.targets:
              self._update_targets()
-@@ -316,6 +332,13 @@ class SSH(MultiprocessingStateMixin):
+@@ -325,6 +339,13 @@ class SSH(MultiprocessingStateMixin):
              extended_cfg=self.opts.get("ssh_ext_alternatives"),
          )
          self.mods = mod_data(self.fsclient)
@@ -267,7 +226,24 @@ index 19089ce8ad..e6837df4e5 100644
  
      # __setstate__ and __getstate__ are only used on spawning platforms.
      def __setstate__(self, state):
-@@ -546,6 +569,8 @@ class SSH(MultiprocessingStateMixin):
+@@ -402,6 +423,16 @@ class SSH(MultiprocessingStateMixin):
+                             self.__parsed_rosters[self.ROSTER_UPDATE_FLAG] = False
+                             return
+ 
++    def _pid_exists(self, pid):
++        """
++        Check if specified pid is alive
++        """
++        try:
++            os.kill(pid, 0)
++        except OSError:
++            return False
++        return True
++
+     def _update_roster(self, hostname=None, user=None):
+         """
+         Update default flat roster with the passed in information.
+@@ -562,6 +593,8 @@ class SSH(MultiprocessingStateMixin):
          """
          Run the routine in a "Thread", put a dict on the queue
          """
@@ -276,16 +252,16 @@ index 19089ce8ad..e6837df4e5 100644
          opts = copy.deepcopy(opts)
          single = Single(
              opts,
-@@ -585,7 +610,7 @@ class SSH(MultiprocessingStateMixin):
+@@ -620,7 +653,7 @@ class SSH(MultiprocessingStateMixin):
          """
          que = multiprocessing.Queue()
          running = {}
--        target_iter = self.targets.__iter__()
+-        target_iter = iter(self.targets)
 +        targets_queue = deque(self.targets.keys())
          returned = set()
          rets = set()
          init = False
-@@ -594,11 +619,43 @@ class SSH(MultiprocessingStateMixin):
+@@ -629,11 +662,43 @@ class SSH(MultiprocessingStateMixin):
                  log.error("No matching targets found in roster.")
                  break
              if len(running) < self.opts.get("ssh_max_procs", 25) and not init:
@@ -309,7 +285,7 @@ index 19089ce8ad..e6837df4e5 100644
 +                            pid_running = (
 +                                False
 +                                if cached_session["pid"] == 0
-+                                else psutil.pid_exists(cached_session["pid"])
++                                else self._pid_exists(cached_session["pid"])
 +                            )
 +                            if (
 +                                pid_running and prev_session_running < self.max_pid_wait
@@ -332,14 +308,11 @@ index 19089ce8ad..e6837df4e5 100644
                  for default in self.defaults:
                      if default not in self.targets[host]:
                          self.targets[host][default] = self.defaults[default]
-@@ -630,8 +687,38 @@ class SSH(MultiprocessingStateMixin):
+@@ -665,8 +730,35 @@ class SSH(MultiprocessingStateMixin):
                      mine,
                  )
                  routine = Process(target=self.handle_routine, args=args)
 -                routine.start()
-+                # Explicitly call garbage collector to prevent possible segfault
-+                # in salt-api child process. (bsc#1188607)
-+                gc.collect()
 +                try:
 +                    # salt.loader.LOAD_LOCK is used to prevent deadlock
 +                    # with importlib in combination with using multiprocessing (bsc#1182851)
@@ -371,8 +344,8 @@ index 19089ce8ad..e6837df4e5 100644
 +                    )
                  continue
              ret = {}
-             try:
-@@ -662,12 +749,27 @@ class SSH(MultiprocessingStateMixin):
+             retcode = 0
+@@ -698,12 +790,27 @@ class SSH(MultiprocessingStateMixin):
                              )
                              ret = {"id": host, "ret": error}
                              log.error(error)
@@ -381,7 +354,7 @@ index 19089ce8ad..e6837df4e5 100644
 +                                running[host]["thread"].pid,
 +                                host,
 +                            )
-                             yield {ret["id"]: ret["ret"]}
+                             yield {ret["id"]: ret["ret"]}, 1
                      running[host]["thread"].join()
                      rets.add(host)
              for host in rets:
@@ -400,7 +373,7 @@ index 19089ce8ad..e6837df4e5 100644
              if len(rets) >= len(self.targets):
                  break
              # Sleep when limit or all threads started
-@@ -1036,14 +1138,24 @@ class Single:
+@@ -1086,14 +1193,24 @@ class Single:
              return False
          return True
  
@@ -429,7 +402,7 @@ index 19089ce8ad..e6837df4e5 100644
          self.deploy_ext()
          return True
  
-@@ -1071,8 +1183,9 @@ class Single:
+@@ -1121,8 +1238,9 @@ class Single:
          Returns tuple of (stdout, stderr, retcode)
          """
          stdout = stderr = retcode = None
@@ -440,7 +413,7 @@ index 19089ce8ad..e6837df4e5 100644
              if not self.opts.get("ssh_run_pre_flight", False) and self.check_thin_dir():
                  log.info(
                      "%s thin dir already exists. Not running ssh_pre_flight script",
-@@ -1086,14 +1199,16 @@ class Single:
+@@ -1136,14 +1254,16 @@ class Single:
                  stdout, stderr, retcode = self.run_ssh_pre_flight()
                  if retcode != 0:
                      log.error(
@@ -460,10 +433,10 @@ index 19089ce8ad..e6837df4e5 100644
              stdout, stderr, retcode = self.shell.exec_cmd(cmd_str)
  
 diff --git a/salt/client/ssh/client.py b/salt/client/ssh/client.py
-index be9247cb15..0b67598fc6 100644
+index e9edc88db25..26b6a132e2a 100644
 --- a/salt/client/ssh/client.py
 +++ b/salt/client/ssh/client.py
-@@ -108,7 +108,7 @@ class SSHClient:
+@@ -170,7 +170,7 @@ class SSHClient:
          return sane_kwargs
  
      def _prep_ssh(
@@ -472,7 +445,7 @@ index be9247cb15..0b67598fc6 100644
      ):
          """
          Prepare the arguments
-@@ -123,7 +123,7 @@ class SSHClient:
+@@ -185,7 +185,7 @@ class SSHClient:
          opts["selected_target_option"] = tgt_type
          opts["tgt"] = tgt
          opts["arg"] = arg
@@ -481,7 +454,7 @@ index be9247cb15..0b67598fc6 100644
  
      def cmd_iter(
          self,
-@@ -160,7 +160,7 @@ class SSHClient:
+@@ -222,7 +222,7 @@ class SSHClient:
              final.update(ret)
          return final
  
@@ -490,19 +463,19 @@ index be9247cb15..0b67598fc6 100644
          """
          Execute a salt-ssh call synchronously.
  
-@@ -193,6 +193,7 @@ class SSHClient:
+@@ -255,6 +255,7 @@ class SSHClient:
              low.get("timeout"),
              low.get("tgt_type"),
              low.get("kwarg"),
 +            context=context,
-             **kwargs
+             **kwargs,
          )
  
 diff --git a/salt/client/ssh/shell.py b/salt/client/ssh/shell.py
-index cfa82d13c2..bc1ad034df 100644
+index caed55720b6..dc511b382c9 100644
 --- a/salt/client/ssh/shell.py
 +++ b/salt/client/ssh/shell.py
-@@ -464,6 +464,14 @@ class Shell:
+@@ -469,6 +469,14 @@ class Shell:
                  if stdout:
                      old_stdout = stdout
                  time.sleep(0.01)
@@ -514,14 +487,14 @@ index cfa82d13c2..bc1ad034df 100644
 +                    # as we just need to ensure the child process in term finished
 +                    # to get proper term.exitstatus instead of None
 +                    pass
-             return ret_stdout, ret_stderr, term.exitstatus
          finally:
              term.close(terminate=True, kill=True)
+         # Ensure term.close is called before querying the exitstatus, otherwise
 diff --git a/salt/client/ssh/ssh_py_shim.py b/salt/client/ssh/ssh_py_shim.py
-index b77749f495..293ea1b7fa 100644
+index 679fb52cbbb..98e196b3c91 100644
 --- a/salt/client/ssh/ssh_py_shim.py
 +++ b/salt/client/ssh/ssh_py_shim.py
-@@ -279,56 +279,72 @@ def main(argv):  # pylint: disable=W0613
+@@ -280,56 +280,95 @@ def main(argv):  # pylint: disable=W0613
      """
      Main program body
      """
@@ -541,7 +514,18 @@ index b77749f495..293ea1b7fa 100644
 -            sys.stderr.write(
 -                'ERROR: salt path "{0}" exists but is not a directory\n'.format(
 -                    OPTIONS.saltdir
-+
+-                )
+-            )
+-            sys.exit(EX_CANTCREAT)
+-
+-        if not os.path.exists(OPTIONS.saltdir):
+-            need_deployment()
+ 
+-        code_checksum_path = os.path.normpath(
+-            os.path.join(OPTIONS.saltdir, "code-checksum")
+-        )
+-        if not os.path.exists(code_checksum_path) or not os.path.isfile(
+-            code_checksum_path
 +    virt_env = os.getenv("VIRTUAL_ENV", None)
 +    # VIRTUAL_ENV environment variable is defined by venv-salt-minion wrapper
 +    # it's used to check if the shim is running under this wrapper
@@ -554,7 +538,33 @@ index b77749f495..293ea1b7fa 100644
 +            os.makedirs(OPTIONS.saltdir)
 +            cache_dir = os.path.join(OPTIONS.saltdir, "running_data", "var", "cache")
 +            os.makedirs(os.path.join(cache_dir, "salt"))
-+            os.symlink("salt", os.path.relpath(os.path.join(cache_dir, "venv-salt-minion")))
++            os.symlink(
++                "salt", os.path.relpath(os.path.join(cache_dir, "venv-salt-minion"))
++            )
++        if os.path.exists(OPTIONS.saltdir) and (
++            "SUDO_UID" in os.environ or "SUDO_GID" in os.environ
+         ):
+-            sys.stderr.write(
+-                "WARNING: Unable to locate current code checksum: {0}.\n".format(
+-                    code_checksum_path
++            try:
++                sudo_uid = int(os.environ.get("SUDO_UID", -1))
++            except ValueError:
++                sudo_uid = -1
++            try:
++                sudo_gid = int(os.environ.get("SUDO_GID", -1))
++            except ValueError:
++                sudo_gid = -1
++            dstat = os.stat(OPTIONS.saltdir)
++            if (sudo_uid != -1 and dstat.st_uid != sudo_uid) or (
++                sudo_gid != -1 and dstat.st_gid != sudo_gid
++            ):
++                os.chown(OPTIONS.saltdir, sudo_uid, sudo_gid)
++                for dir_path, dir_names, file_names in os.walk(OPTIONS.saltdir):
++                    for dir_name in dir_names:
++                        os.lchown(os.path.join(dir_path, dir_name), sudo_uid, sudo_gid)
++                    for file_name in file_names:
++                        os.lchown(os.path.join(dir_path, file_name), sudo_uid, sudo_gid)
 +
 +    if venv_salt_call is None:
 +        # Use Salt thin only if Salt Bundle (venv-salt-minion) is not available
@@ -575,30 +585,16 @@ index b77749f495..293ea1b7fa 100644
 +                    'ERROR: salt path "{0}" exists but is'
 +                    " not a directory\n".format(OPTIONS.saltdir)
                  )
--            )
--            sys.exit(EX_CANTCREAT)
 +                sys.exit(EX_CANTCREAT)
- 
--        if not os.path.exists(OPTIONS.saltdir):
--            need_deployment()
++
 +            if not os.path.exists(OPTIONS.saltdir):
 +                need_deployment()
- 
--        code_checksum_path = os.path.normpath(
--            os.path.join(OPTIONS.saltdir, "code-checksum")
--        )
--        if not os.path.exists(code_checksum_path) or not os.path.isfile(
--            code_checksum_path
--        ):
--            sys.stderr.write(
--                "WARNING: Unable to locate current code checksum: {0}.\n".format(
--                    code_checksum_path
--                )
++
 +            code_checksum_path = os.path.normpath(
 +                os.path.join(OPTIONS.saltdir, "code-checksum")
              )
 -            need_deployment()
--        with open(code_checksum_path, "r") as vpo:
+-        with open(code_checksum_path, "r", encoding="utf-8") as vpo:
 -            cur_code_cs = vpo.readline().strip()
 -        if cur_code_cs != OPTIONS.code_checksum:
 -            sys.stderr.write(
@@ -616,7 +612,7 @@ index b77749f495..293ea1b7fa 100644
 -            need_deployment()
 -        # Salt thin exists and is up-to-date - fall through and use it
 +                need_deployment()
-+            with open(code_checksum_path, "r") as vpo:
++            with open(code_checksum_path, "r", encoding="utf-8") as vpo:
 +                cur_code_cs = vpo.readline().strip()
 +            if cur_code_cs != OPTIONS.code_checksum:
 +                sys.stderr.write(
@@ -636,9 +632,9 @@ index b77749f495..293ea1b7fa 100644
 +            sys.stderr.write('ERROR: thin is missing "{0}"\n'.format(salt_call_path))
 +            need_deployment()
  
-     with open(os.path.join(OPTIONS.saltdir, "minion"), "w") as config:
+     with open(os.path.join(OPTIONS.saltdir, "minion"), "w", encoding="utf-8") as config:
          config.write(OPTIONS.config + "\n")
-@@ -351,8 +367,8 @@ def main(argv):  # pylint: disable=W0613
+@@ -352,8 +391,8 @@ def main(argv):  # pylint: disable=W0613
          argv_prepared = ARGS
  
      salt_argv = [
@@ -650,7 +646,7 @@ index b77749f495..293ea1b7fa 100644
          "--local",
          "--metadata",
 diff --git a/salt/loader/__init__.py b/salt/loader/__init__.py
-index 72a5e54401..32f8a7702c 100644
+index 114c2854816..59639e2254c 100644
 --- a/salt/loader/__init__.py
 +++ b/salt/loader/__init__.py
 @@ -9,6 +9,7 @@ import inspect
@@ -660,8 +656,8 @@ index 72a5e54401..32f8a7702c 100644
 +import threading
  import time
  import types
- 
-@@ -31,7 +32,7 @@ from salt.exceptions import LoaderError
+ from collections import OrderedDict
+@@ -30,7 +31,7 @@ from salt.exceptions import LoaderError, SaltDeserializationError
  from salt.template import check_render_pipe_str
  from salt.utils import entrypoints
  
@@ -670,26 +666,44 @@ index 72a5e54401..32f8a7702c 100644
  
  log = logging.getLogger(__name__)
  
-@@ -81,6 +82,18 @@ SALT_INTERNAL_LOADERS_PATHS = (
+@@ -80,6 +81,15 @@ SALT_INTERNAL_LOADERS_PATHS = (
      str(SALT_BASE_PATH / "wheel"),
  )
  
-+LOAD_LOCK = threading.Lock()
++LOAD_LOCK = threading.RLock()
 +
 +
 +def LazyLoader(*args, **kwargs):
 +    # This wrapper is used to prevent deadlocks with importlib (bsc#1182851)
 +    # LOAD_LOCK is also used directly in salt.client.ssh.SSH
-+    try:
-+        LOAD_LOCK.acquire()
++    with LOAD_LOCK:
 +        return _LazyLoader(*args, **kwargs)
-+    finally:
-+        LOAD_LOCK.release()
 +
  
  def static_loader(
      opts,
-@@ -725,7 +738,7 @@ def fileserver(opts, backends, loaded_base_name=None):
+@@ -371,17 +381,17 @@ def minion_mods(
+         __module__ = type(ret).__module__
+ 
+         def __setitem__(self, key, val):
+-            LazyLoader.__setitem__(self, key, val)
++            _LazyLoader.__setitem__(self, key, val)
+             _salt_dunder._dict[key] = val
+ 
+         def __delitem__(self, key):
+-            LazyLoader.__delitem__(self, key)
++            _LazyLoader.__delitem__(self, key)
+             _salt_dunder._dict.pop(key, None)
+ 
+     ret.__class__ = _WriteThroughLoader
+ 
+     # Allow the usage of salt dunder in utils modules.
+-    if utils and isinstance(utils, LazyLoader):
++    if utils and isinstance(utils, _LazyLoader):
+         utils.pack["__salt__"] = salt_dunder
+ 
+     # Load any provider overrides from the configuration file providers option
+@@ -793,7 +803,7 @@ def fileserver(opts, backends, loaded_base_name=None):
      )
  
  
@@ -698,7 +712,7 @@ index 72a5e54401..32f8a7702c 100644
      """
      Returns the roster modules
  
-@@ -736,12 +749,15 @@ def roster(opts, runner=None, utils=None, whitelist=None, loaded_base_name=None)
+@@ -804,12 +814,15 @@ def roster(opts, runner=None, utils=None, whitelist=None, loaded_base_name=None)
      :param str loaded_base_name: The imported modules namespace when imported
                                   by the salt loader.
      """
@@ -715,35 +729,32 @@ index 72a5e54401..32f8a7702c 100644
          extra_module_dirs=utils.module_dirs if utils else None,
          loaded_base_name=loaded_base_name,
      )
-@@ -933,7 +949,14 @@ def render(
+@@ -1015,7 +1028,11 @@ def render(
      )
      rend = FilterDictWrapper(ret, ".render")
  
 -    if not check_render_pipe_str(
 +    def _check_render_pipe_str(pipestr, renderers, blacklist, whitelist):
-+        try:
-+            LOAD_LOCK.acquire()
++        with LOAD_LOCK:
 +            return check_render_pipe_str(pipestr, renderers, blacklist, whitelist)
-+        finally:
-+            LOAD_LOCK.release()
 +
 +    if not _check_render_pipe_str(
          opts["renderer"], rend, opts["renderer_blacklist"], opts["renderer_whitelist"]
      ):
          err = (
 diff --git a/salt/netapi/__init__.py b/salt/netapi/__init__.py
-index a89c1a19af..8a28c48460 100644
+index f250a2e3546..692d508be69 100644
 --- a/salt/netapi/__init__.py
 +++ b/salt/netapi/__init__.py
-@@ -79,6 +79,7 @@ class NetapiClient:
+@@ -126,6 +126,7 @@ class NetapiClient:
          self.loadauth = salt.auth.LoadAuth(apiopts)
          self.key = salt.daemons.masterapi.access_keys(apiopts)
          self.ckminions = salt.utils.minions.CkMinions(apiopts)
 +        self.context = {}
  
-     def _is_master_running(self):
+     def destroy(self):
          """
-@@ -245,7 +246,7 @@ class NetapiClient:
+@@ -319,7 +320,7 @@ class NetapiClient:
          with salt.client.ssh.client.SSHClient(
              mopts=self.opts, disable_custom_roster=True
          ) as client:
@@ -753,7 +764,7 @@ index a89c1a19af..8a28c48460 100644
      def runner(self, fun, timeout=None, full_return=False, **kwargs):
          """
 diff --git a/salt/roster/__init__.py b/salt/roster/__init__.py
-index fc7339d785..ea23d550d7 100644
+index 3b695ddcaad..841b8e0f943 100644
 --- a/salt/roster/__init__.py
 +++ b/salt/roster/__init__.py
 @@ -59,7 +59,7 @@ class Roster:
@@ -765,22 +776,77 @@ index fc7339d785..ea23d550d7 100644
          self.opts = opts
          if isinstance(backends, list):
              self.backends = backends
-@@ -71,7 +71,9 @@ class Roster:
-             self.backends = ["flat"]
-         utils = salt.loader.utils(self.opts)
-         runner = salt.loader.runner(self.opts, utils=utils)
--        self.rosters = salt.loader.roster(self.opts, runner=runner, utils=utils)
-+        self.rosters = salt.loader.roster(
-+            self.opts, runner=runner, utils=utils, context=context
-+        )
+@@ -72,7 +72,7 @@ class Roster:
+         self.utils = salt.loader.utils(self.opts)
+         self.runner = salt.loader.runner(self.opts, utils=self.utils)
+         self.rosters = salt.loader.roster(
+-            self.opts, runner=self.runner, utils=self.utils
++            self.opts, runner=self.runner, utils=self.utils, context=context
+         )
  
-     def _gen_back(self):
-         """
+     def destroy(self):
+diff --git a/tests/pytests/unit/client/ssh/test_ssh.py b/tests/pytests/unit/client/ssh/test_ssh.py
+index 5adbe86b40d..e538040ed4d 100644
+--- a/tests/pytests/unit/client/ssh/test_ssh.py
++++ b/tests/pytests/unit/client/ssh/test_ssh.py
+@@ -1,7 +1,9 @@
+ import pytest
+ 
+ import salt.client.ssh.client
++import salt.loader
+ import salt.utils.msgpack
++from salt._logging.impl import LOG_LOCK
+ from salt.client import ssh
+ from tests.support.mock import MagicMock, Mock, patch
+ 
+@@ -480,8 +482,30 @@ def test_key_deploy_no_permission_denied(tmp_path, opts):
+     assert mock_key_run.call_count == 0
+ 
+ 
++@pytest.fixture
++def handle_routine_locks():
++    """
++    ``SSH.handle_routine`` runs in a child process which is started with
++    ``salt.loader.LOAD_LOCK`` and ``LOG_LOCK`` held by the parent (see
++    ``SSH.run``), and releases both of them on startup. Mimic that, since the
++    tests call ``handle_routine`` directly.
++    """
++    salt.loader.LOAD_LOCK.acquire()
++    LOG_LOCK.acquire()
++    yield
++    # Normally already released by handle_routine, make sure nothing leaks if
++    # the test failed before getting there.
++    for lock in (LOG_LOCK, salt.loader.LOAD_LOCK):
++        try:
++            lock.release()
++        except RuntimeError:
++            pass
++
++
+ @pytest.mark.parametrize("retcode,expected", [("null", None), ('"foo"', "foo")])
+-def test_handle_routine_remote_invalid_retcode(opts, target, retcode, expected, caplog):
++def test_handle_routine_remote_invalid_retcode(
++    opts, target, retcode, expected, caplog, handle_routine_locks
++):
+     """
+     Ensure that if a remote returns an invalid retcode as part of the return dict,
+     the final exit code is still an integer and set to 1 at least.
+@@ -504,7 +528,9 @@ def test_handle_routine_remote_invalid_retcode(opts, target, retcode, expected,
+     assert f"Host 'localhost' reported an invalid retcode: '{expected}'" in caplog.text
+ 
+ 
+-def test_handle_routine_single_run_invalid_retcode(opts, target, caplog):
++def test_handle_routine_single_run_invalid_retcode(
++    opts, target, caplog, handle_routine_locks
++):
+     """
+     Ensure that if Single.run() call returns an invalid retcode,
+     the final exit code is still an integer and set to 1 at least.
 diff --git a/tests/unit/test_loader.py b/tests/unit/test_loader.py
-index cf33903320..1b616375b3 100644
+index b7266c59eff..e4f174cf701 100644
 --- a/tests/unit/test_loader.py
 +++ b/tests/unit/test_loader.py
-@@ -1697,7 +1697,7 @@ class LazyLoaderRefreshFileMappingTest(TestCase):
+@@ -1733,7 +1733,7 @@ class LazyLoaderRefreshFileMappingTest(TestCase):
          cls.funcs = salt.loader.minion_mods(cls.opts, utils=cls.utils, proxy=cls.proxy)
  
      def setUp(self):
@@ -790,6 +856,5 @@ index cf33903320..1b616375b3 100644
  
          self.LOADER_CLASS = LazyLoaderMock
 -- 
-2.39.2
-
+2.56.1
 

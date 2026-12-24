@@ -1,4 +1,4 @@
-From ec032815e3748e34ebd4848d097de4a871828214 Mon Sep 17 00:00:00 2001
+From 6269efbc8489c356340e82913c15ac7e38966e6e Mon Sep 17 00:00:00 2001
 From: Victor Zhestkov <vzhestkov@suse.com>
 Date: Fri, 13 Mar 2026 14:36:12 +0100
 Subject: [PATCH] Fix ansible.playbooks extra-vars quoting
@@ -13,7 +13,7 @@ Subject: [PATCH] Fix ansible.playbooks extra-vars quoting
  2 files changed, 33 insertions(+), 2 deletions(-)
 
 diff --git a/salt/modules/ansiblegate.py b/salt/modules/ansiblegate.py
-index 9dd878665f0..8d6a80b930a 100644
+index 3bedcee27db..487ab5b5d27 100644
 --- a/salt/modules/ansiblegate.py
 +++ b/salt/modules/ansiblegate.py
 @@ -18,6 +18,7 @@ import fnmatch
@@ -24,7 +24,7 @@ index 9dd878665f0..8d6a80b930a 100644
  import subprocess
  import sys
  from tempfile import NamedTemporaryFile
-@@ -367,9 +368,9 @@ def playbooks(
+@@ -364,9 +365,9 @@ def playbooks(
      if diff:
          command.append("--diff")
      if isinstance(extra_vars, dict):
@@ -37,7 +37,7 @@ index 9dd878665f0..8d6a80b930a 100644
          command.append("--flush-cache")
      if inventory:
 diff --git a/tests/pytests/unit/modules/test_ansiblegate.py b/tests/pytests/unit/modules/test_ansiblegate.py
-index d8bdd1140ea..b12b0bea4e1 100644
+index 059bffc5f9e..94802498f2a 100644
 --- a/tests/pytests/unit/modules/test_ansiblegate.py
 +++ b/tests/pytests/unit/modules/test_ansiblegate.py
 @@ -1,6 +1,8 @@
@@ -49,7 +49,7 @@ index d8bdd1140ea..b12b0bea4e1 100644
  
  import pytest
  
-@@ -351,3 +353,31 @@ def test_ansible_discover_playbooks_multiple_locations():
+@@ -350,3 +352,31 @@ def test_ansible_discover_playbooks_multiple_locations():
          "fullpath": os.path.join(playbooks_dir, "example-playbook2/site.yml"),
          "custom_inventory": os.path.join(playbooks_dir, "example-playbook2/hosts"),
      }
@@ -82,5 +82,5 @@ index d8bdd1140ea..b12b0bea4e1 100644
 +        passed_extra_vars = json.loads(passed_extra_vars)
 +        assert passed_extra_vars == extra_vars
 -- 
-2.53.0
+2.56.1
 

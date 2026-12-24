@@ -1,4 +1,4 @@
-From a272ba87ec054e9751d50b8041be78258e86b360 Mon Sep 17 00:00:00 2001
+From 1844dab1a40f95a62d23245deb4941a385c4540f Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Pablo=20Su=C3=A1rez=20Hern=C3=A1ndez?=
  <psuarezhernandez@suse.com>
 Date: Wed, 11 Jun 2025 11:53:28 +0100
@@ -12,7 +12,7 @@ Co-authored-by: Alexander Graul <agraul@suse.com>
  2 files changed, 89 insertions(+), 5 deletions(-)
 
 diff --git a/salt/modules/udev.py b/salt/modules/udev.py
-index 9a734edf4b7..9ca1a5b6b57 100644
+index 0e4a7473eda..422bcef9791 100644
 --- a/salt/modules/udev.py
 +++ b/salt/modules/udev.py
 @@ -9,7 +9,7 @@ import logging
@@ -75,10 +75,10 @@ index 9a734edf4b7..9ca1a5b6b57 100644
 +
 +    return ret
 diff --git a/tests/pytests/unit/modules/test_udev.py b/tests/pytests/unit/modules/test_udev.py
-index d5dbee9d20f..6077293a058 100644
+index 19e055908ee..bb4fa60093f 100644
 --- a/tests/pytests/unit/modules/test_udev.py
 +++ b/tests/pytests/unit/modules/test_udev.py
-@@ -187,3 +187,63 @@ def test_normalize_info():
+@@ -186,3 +186,63 @@ def test_normalize_info():
          "some": "data",
          "key": ["value", "here"],
      }
@@ -143,5 +143,5 @@ index d5dbee9d20f..6077293a058 100644
 +    assert len(filtered) == 1
 +    assert filtered[0]["P"] == "/devices/LNXSYSTM:00/LNXPWRBN:00"
 -- 
-2.49.0
+2.56.1
 

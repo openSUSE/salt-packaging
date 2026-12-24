@@ -1,4 +1,4 @@
-From 522b2331e6584758aeaefbf2d41f0c18cd1113d9 Mon Sep 17 00:00:00 2001
+From 21cffa0f17487e550cce7844e7994ed94a207918 Mon Sep 17 00:00:00 2001
 From: Marek Czernek <marek.czernek@suse.com>
 Date: Tue, 23 Jul 2024 13:01:27 +0200
 Subject: [PATCH] firewalld: normalize new rich rules before comparing
@@ -27,33 +27,16 @@ ensure idempotency.
 
 Co-authored-by: Pablo Suárez Hernández <psuarezhernandez@suse.com>
 ---
- changelog/61235.fixed.md                    |  1 +
- salt/states/firewalld.py                    | 38 +++++++++++-
+ salt/states/firewalld.py                    | 37 ++++++++++++
  tests/pytests/unit/states/test_firewalld.py | 64 +++++++++++++++++++++
- 3 files changed, 102 insertions(+), 1 deletion(-)
- create mode 100644 changelog/61235.fixed.md
+ 2 files changed, 101 insertions(+)
  create mode 100644 tests/pytests/unit/states/test_firewalld.py
 
-diff --git a/changelog/61235.fixed.md b/changelog/61235.fixed.md
-new file mode 100644
-index 00000000000..7ae9bb40800
---- /dev/null
-+++ b/changelog/61235.fixed.md
-@@ -0,0 +1 @@
-+- firewalld: normalize new rich rules before comparing to old ones
 diff --git a/salt/states/firewalld.py b/salt/states/firewalld.py
-index 534b9dd62df..9ce0bfc61a8 100644
+index dd20471f344..07e6490f9ad 100644
 --- a/salt/states/firewalld.py
 +++ b/salt/states/firewalld.py
-@@ -204,7 +204,6 @@ def present(
-     rich_rules=None,
-     prune_rich_rules=False,
- ):
--
-     """
-     Ensure a zone has specific attributes.
- 
-@@ -378,6 +377,42 @@ def service(name, ports=None, protocols=None):
+@@ -376,6 +376,42 @@ def service(name, ports=None, protocols=None):
      return ret
  
  
@@ -96,7 +79,7 @@ index 534b9dd62df..9ce0bfc61a8 100644
  def _present(
      name,
      block_icmp=None,
-@@ -761,6 +796,7 @@ def _present(
+@@ -759,6 +795,7 @@ def _present(
  
      if rich_rules or prune_rich_rules:
          rich_rules = rich_rules or []
@@ -175,6 +158,5 @@ index 00000000000..0cbc59633bf
 +            "name": "public",
 +        }
 -- 
-2.45.2
-
+2.56.1
 

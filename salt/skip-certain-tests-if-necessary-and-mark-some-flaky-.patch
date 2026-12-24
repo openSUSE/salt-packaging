@@ -1,4 +1,4 @@
-From c02adf9e721dbebf0b50f202d2e86723e5642514 Mon Sep 17 00:00:00 2001
+From c589155cf3c8da3d67e0ee3061488a05fa94bb51 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Pablo=20Su=C3=A1rez=20Hern=C3=A1ndez?=
  <psuarezhernandez@suse.com>
 Date: Wed, 12 Jun 2024 09:38:43 +0100
@@ -11,37 +11,38 @@ Subject: [PATCH] Skip certain tests if necessary and mark some flaky
 
 * Add extra flaky test
 ---
- tests/integration/modules/test_status.py              |  1 +
- tests/pytests/functional/cache/test_consul.py         |  7 +------
- tests/pytests/functional/cache/test_mysql.py          |  6 +++---
- tests/pytests/functional/modules/state/test_state.py  |  3 +++
- tests/pytests/functional/modules/test_pkg.py          |  8 ++++++++
- .../pytests/functional/modules/test_virtualenv_mod.py |  5 +++++
- tests/pytests/functional/states/file/test_managed.py  |  2 +-
- tests/pytests/functional/states/pkgrepo/test_suse.py  | 10 ++++++++++
- .../functional/states/test_docker_container.py        |  7 +++++++
- tests/pytests/functional/states/test_npm.py           |  5 +++++
- tests/pytests/functional/states/test_pip_state.py     |  4 ++++
- tests/pytests/functional/states/test_user.py          | 11 ++++++++++-
- tests/pytests/integration/cli/test_syndic_eauth.py    |  2 --
- tests/pytests/integration/daemons/test_memory_leak.py |  2 +-
- tests/support/pytest/mysql.py                         |  8 ++++++++
- 15 files changed, 67 insertions(+), 14 deletions(-)
+ tests/integration/modules/test_status.py      |   1 +
+ tests/pytests/functional/cache/test_consul.py |   7 +-
+ tests/pytests/functional/cache/test_mysql.py  |   6 +-
+ .../functional/modules/state/test_state.py    |   5 +
+ tests/pytests/functional/modules/test_pkg.py  |   8 +
+ .../functional/modules/test_virtualenv_mod.py |   5 +
+ .../functional/states/file/test_managed.py    |   1 +
+ .../functional/states/pkgrepo/test_suse.py    | 229 ++++++++++++++++++
+ .../states/test_docker_container.py           |   7 +
+ tests/pytests/functional/states/test_npm.py   |   5 +
+ .../functional/states/test_pip_state.py       |   4 +
+ tests/pytests/functional/states/test_user.py  |  11 +-
+ .../integration/cli/test_syndic_eauth.py      |   2 -
+ .../integration/daemons/test_memory_leak.py   |   2 +-
+ tests/support/pytest/mysql.py                 |   8 +
+ 15 files changed, 288 insertions(+), 13 deletions(-)
+ create mode 100644 tests/pytests/functional/states/pkgrepo/test_suse.py
 
 diff --git a/tests/integration/modules/test_status.py b/tests/integration/modules/test_status.py
-index 73ce4817e82..a7265672ebe 100644
+index 3574e23a3a2..e8d1d928af6 100644
 --- a/tests/integration/modules/test_status.py
 +++ b/tests/integration/modules/test_status.py
-@@ -44,6 +44,7 @@ class StatusModuleTest(ModuleCase):
-         self.assertTrue(isinstance(ret, int))
+@@ -45,6 +45,7 @@ class StatusModuleTest(ModuleCase):
  
      @pytest.mark.slow_test
+     @pytest.mark.skip_if_not_root
 +    @pytest.mark.flaky(max_runs=4)
      def test_status_diskusage(self):
          """
          status.diskusage
 diff --git a/tests/pytests/functional/cache/test_consul.py b/tests/pytests/functional/cache/test_consul.py
-index 996a1e932b6..19ad6f4aae0 100644
+index c1e7f0c225f..6d62932e5e7 100644
 --- a/tests/pytests/functional/cache/test_consul.py
 +++ b/tests/pytests/functional/cache/test_consul.py
 @@ -8,14 +8,13 @@ from saltfactories.utils import random_string
@@ -60,7 +61,7 @@ index 996a1e932b6..19ad6f4aae0 100644
  
  log = logging.getLogger(__name__)
  
-@@ -25,10 +24,6 @@ pytestmark = [
+@@ -26,10 +25,6 @@ pytestmark = [
      pytest.mark.slow_test,
      pytest.mark.skip_if_binaries_missing("dockerd"),
      pytest.mark.skipif(INSIDE_CONTAINER, reason="Cannot run in a container"),
@@ -100,10 +101,10 @@ index 93c6c7c6f6f..6cf3cc49534 100644
  ]
  
 diff --git a/tests/pytests/functional/modules/state/test_state.py b/tests/pytests/functional/modules/state/test_state.py
-index 7640afaa882..57aa53001ab 100644
+index 78cf00facd3..0bb22576855 100644
 --- a/tests/pytests/functional/modules/state/test_state.py
 +++ b/tests/pytests/functional/modules/state/test_state.py
-@@ -714,6 +714,7 @@ def test_retry_option_success(state, state_tree, tmp_path):
+@@ -770,6 +770,7 @@ def test_retry_option_success(state, state_tree, tmp_path):
  @pytest.mark.skip_on_windows(
      reason="Skipped until parallel states can be fixed on Windows"
  )
@@ -111,27 +112,29 @@ index 7640afaa882..57aa53001ab 100644
  def test_retry_option_success_parallel(state, state_tree, tmp_path):
      """
      test a state with the retry option that should return True immediately (i.e. no retries)
-@@ -753,6 +754,7 @@ def test_retry_option_success_parallel(state, state_tree, tmp_path):
+@@ -808,6 +809,8 @@ def test_retry_option_success_parallel(state, state_tree, tmp_path):
+             assert "Attempt 2" not in state_return.comment
  
  
- @pytest.mark.slow_test
++@pytest.mark.slow_test
 +@pytest.mark.xfail(reason="This test is flaky")
  def test_retry_option_eventual_success(state, state_tree, tmp_path):
      """
      test a state with the retry option that should return True, eventually
-@@ -801,6 +803,7 @@ def test_retry_option_eventual_success(state, state_tree, tmp_path):
+@@ -855,6 +858,8 @@ def test_retry_option_eventual_success(state, state_tree, tmp_path):
+ @pytest.mark.skip_on_windows(
      reason="Skipped until parallel states can be fixed on Windows"
  )
- @pytest.mark.slow_test
++@pytest.mark.slow_test
 +@pytest.mark.xfail(reason="This test is flaky")
  def test_retry_option_eventual_success_parallel(state, state_tree, tmp_path):
      """
      test a state with the retry option that should return True, eventually
 diff --git a/tests/pytests/functional/modules/test_pkg.py b/tests/pytests/functional/modules/test_pkg.py
-index 7cedd32bf6c..82d0801965d 100644
+index 75b27fa5335..41bd662a9e3 100644
 --- a/tests/pytests/functional/modules/test_pkg.py
 +++ b/tests/pytests/functional/modules/test_pkg.py
-@@ -232,6 +232,10 @@ def test_which(modules):
+@@ -244,6 +244,10 @@ def test_which(modules, grains):
  @pytest.mark.requires_salt_modules("pkg.version", "pkg.install", "pkg.remove")
  @pytest.mark.slow_test
  @pytest.mark.requires_network
@@ -139,10 +142,10 @@ index 7cedd32bf6c..82d0801965d 100644
 +    bool(salt.utils.path.which("transactional-update")),
 +    reason="Skipping on transactional systems",
 +)
- def test_install_remove(modules, test_pkg, refresh_db):
+ def test_install_remove(modules, test_pkg):
      """
      successfully install and uninstall a package
-@@ -272,6 +276,10 @@ def test_install_remove(modules, test_pkg, refresh_db):
+@@ -285,6 +289,10 @@ def test_install_remove(modules, test_pkg):
  @pytest.mark.slow_test
  @pytest.mark.requires_network
  @pytest.mark.requires_salt_states("pkg.installed")
@@ -150,14 +153,14 @@ index 7cedd32bf6c..82d0801965d 100644
 +    bool(salt.utils.path.which("transactional-update")),
 +    reason="Skipping on transactional systems",
 +)
- def test_hold_unhold(grains, modules, states, test_pkg, refresh_db):
+ def test_hold_unhold(grains, modules, states, test_pkg):
      """
      test holding and unholding a package
 diff --git a/tests/pytests/functional/modules/test_virtualenv_mod.py b/tests/pytests/functional/modules/test_virtualenv_mod.py
-index 7d8398e149b..2b6abf91e23 100644
+index 313ebb4654c..f193b6d898a 100644
 --- a/tests/pytests/functional/modules/test_virtualenv_mod.py
 +++ b/tests/pytests/functional/modules/test_virtualenv_mod.py
-@@ -2,6 +2,7 @@ import shutil
+@@ -4,6 +4,7 @@ import sys
  
  import pytest
  
@@ -165,10 +168,10 @@ index 7d8398e149b..2b6abf91e23 100644
  from salt.modules.virtualenv_mod import KNOWN_BINARY_NAMES
  
  pytestmark = [
-@@ -63,6 +64,10 @@ def test_clear(virtualenv, venv_dir, modules):
-     assert "pep8" not in packages
+@@ -95,6 +96,10 @@ def test_clear(virtualenv, venv_dir, modules):
  
  
+ @requires_virtualenv
 +@pytest.mark.skipif(
 +    bool(salt.utils.path.which("transactional-update")),
 +    reason="Skipping on transactional systems",
@@ -177,18 +180,10 @@ index 7d8398e149b..2b6abf91e23 100644
      ret = virtualenv.create(str(venv_dir))
      assert ret
 diff --git a/tests/pytests/functional/states/file/test_managed.py b/tests/pytests/functional/states/file/test_managed.py
-index 9678fb63432..1b904c33543 100644
+index 4cf25a57ce7..18dfb956b6a 100644
 --- a/tests/pytests/functional/states/file/test_managed.py
 +++ b/tests/pytests/functional/states/file/test_managed.py
-@@ -658,7 +658,6 @@ def test_issue_8947_utf8_sls(modules, tmp_path, state_tree, subtests):
- @pytest.mark.skip_if_not_root
- @pytest.mark.skip_on_windows(reason="Windows does not support setuid. Skipping.")
- def test_owner_after_setuid(file, modules, tmp_path, state_file_account):
--
-     """
-     Test to check file user/group after setting setuid or setgid.
-     Because Python os.chown() does reset the setuid/setgid to 0.
-@@ -767,6 +766,7 @@ def test_file_managed_keep_source_false_http(
+@@ -766,6 +766,7 @@ def test_file_managed_keep_source_false_http(
  
  
  @pytest.mark.parametrize("verify_ssl", [True, False])
@@ -197,41 +192,242 @@ index 9678fb63432..1b904c33543 100644
      """
      test verify_ssl when its False and True when managing
 diff --git a/tests/pytests/functional/states/pkgrepo/test_suse.py b/tests/pytests/functional/states/pkgrepo/test_suse.py
-index 19ba928ce6e..3bafeedc941 100644
---- a/tests/pytests/functional/states/pkgrepo/test_suse.py
+new file mode 100644
+index 00000000000..d21a9aeb9d4
+--- /dev/null
 +++ b/tests/pytests/functional/states/pkgrepo/test_suse.py
-@@ -1,5 +1,7 @@
- import pytest
- 
+@@ -0,0 +1,229 @@
++import pytest
++
 +import salt.utils.path
 +
- pytestmark = [
-     pytest.mark.destructive_test,
-     pytest.mark.skip_if_not_root,
-@@ -80,6 +82,10 @@ def suse_state_tree(grains, pkgrepo, state_tree):
- 
- 
- @pytest.mark.requires_salt_states("pkgrepo.managed", "pkgrepo.absent")
++pytestmark = [
++    pytest.mark.destructive_test,
++    pytest.mark.skip_if_not_root,
++]
++
++
++@pytest.fixture
++def pkgrepo(states, grains):
++    if grains["os_family"] != "Suse":
++        raise pytest.skip.Exception(
++            "Test is only applicable to SUSE based operating systems",
++            _use_item_location=True,
++        )
++    return states.pkgrepo
++
++
++@pytest.fixture
++def suse_state_tree(grains, pkgrepo, state_tree):
++    managed_sls_contents = """
++    salttest:
++      pkgrepo.managed:
++        - enabled: 1
++        - gpgcheck: 1
++        - comments:
++          - '# Salt Test'
++        - refresh: 1
++    {% if grains['osfullname'] == 'openSUSE Tumbleweed' %}
++        - baseurl: http://download.opensuse.org/tumbleweed/repo/oss/
++        - humanname: openSUSE Tumbleweed OSS
++        - gpgkey: https://download.opensuse.org/tumbleweed/repo/oss/repodata/repomd.xml.key
++    {% else %}
++        - baseurl: https://download.opensuse.org/repositories/openSUSE:/Backports:/SLE-15-SP4/standard/
++        - humanname: openSUSE Backports for SLE 15 SP4
++        - gpgkey: https://download.opensuse.org/repositories/openSUSE:/Backports:/SLE-15-SP4/standard/repodata/repomd.xml.key
++    {% endif %}
++    """
++
++    absent_sls_contents = """
++    salttest:
++      pkgrepo:
++        - absent
++    """
++
++    modified_sls_contents = """
++    salttest:
++      pkgrepo.managed:
++        - enabled: 1
++        - gpgcheck: 1
++        - comments:
++          - '# Salt Test (modified)'
++        - refresh: 1
++    {% if grains['osfullname'] == 'openSUSE Tumbleweed' %}
++        - baseurl: http://download.opensuse.org/tumbleweed/repo/oss/
++        - humanname: Salt modified OSS
++        - gpgkey: https://download.opensuse.org/tumbleweed/repo/oss/repodata/repomd.xml.key
++    {% else %}
++        - baseurl: https://download.opensuse.org/repositories/openSUSE:/Backports:/SLE-15-SP4/standard/
++        - humanname: Salt modified Backports
++        - gpgkey: https://download.opensuse.org/repositories/openSUSE:/Backports:/SLE-15-SP4/standard/repodata/repomd.xml.key
++    {% endif %}
++    """
++
++    managed_state_file = pytest.helpers.temp_file(
++        "pkgrepo/managed.sls", managed_sls_contents, state_tree
++    )
++    absent_state_file = pytest.helpers.temp_file(
++        "pkgrepo/absent.sls", absent_sls_contents, state_tree
++    )
++    modified_state_file = pytest.helpers.temp_file(
++        "pkgrepo/modified.sls", modified_sls_contents, state_tree
++    )
++
++    try:
++        with managed_state_file, absent_state_file, modified_state_file:
++            yield
++    finally:
++        pass
++
++
++@pytest.mark.requires_salt_states("pkgrepo.managed", "pkgrepo.absent")
 +@pytest.mark.skipif(
 +    bool(salt.utils.path.which("transactional-update")),
 +    reason="Skipping on transactional systems",
 +)
- def test_pkgrepo_managed_absent(grains, modules, subtests, suse_state_tree):
-     """
-     Test adding and removing a repository
-@@ -134,6 +140,10 @@ def test_pkgrepo_managed_absent(grains, modules, subtests, suse_state_tree):
- 
- 
- @pytest.mark.requires_salt_states("pkgrepo.managed")
++def test_pkgrepo_managed_absent(grains, modules, subtests, suse_state_tree):
++    """
++    Test adding and removing a repository
++    """
++    add_repo_test_passed = False
++
++    def _run(name, test=False):
++        return modules.state.sls(
++            mods=name,
++            test=test,
++        )
++
++    with subtests.test("Add repository"):
++        ret = _run("pkgrepo.managed")
++        assert ret.failed is False
++        for state in ret:
++            assert state.result is True
++        add_repo_test_passed = True
++
++    if add_repo_test_passed is False:
++        pytest.skip("Adding the repository failed, skipping removal tests.")
++
++    with subtests.test("Remove repository, test"):
++        ret = _run("pkgrepo.absent", test=True)
++        assert ret.failed is False
++        for state in ret:
++            assert state.changes == {}
++            assert state.comment.startswith("Package repo 'salttest' will be removed.")
++            assert state.result is None
++
++    with subtests.test("Remove repository"):
++        ret = _run("pkgrepo.absent")
++        assert ret.failed is False
++        for state in ret:
++            assert state.result is True
++
++    with subtests.test("Remove repository again, test"):
++        ret = _run("pkgrepo.absent", test=True)
++        assert ret.failed is False
++        for state in ret:
++            assert state.changes == {}
++            assert state.comment == "Package repo salttest is absent"
++            assert state.result is True
++
++    with subtests.test("Remove repository again"):
++        ret = _run("pkgrepo.absent")
++        assert ret.failed is False
++        for state in ret:
++            assert state.changes == {}
++            assert state.comment == "Package repo salttest is absent"
++            assert state.result is True
++
++
++@pytest.mark.requires_salt_states("pkgrepo.managed")
 +@pytest.mark.skipif(
 +    bool(salt.utils.path.which("transactional-update")),
 +    reason="Skipping on transactional systems",
 +)
- def test_pkgrepo_managed_modify(grains, modules, subtests, suse_state_tree):
-     """
-     Test adding and modifying a repository
++def test_pkgrepo_managed_modify(grains, modules, subtests, suse_state_tree):
++    """
++    Test adding and modifying a repository
++    """
++    add_repo_test_passed = False
++
++    def _run(name, test=False):
++        return modules.state.sls(
++            mods=name,
++            test=test,
++        )
++
++    with subtests.test("Add repository, test"):
++        ret = _run("pkgrepo.managed", test=True)
++        assert ret.failed is False
++        for state in ret:
++            assert state.changes == {"repo": "salttest"}
++            assert state.comment.startswith(
++                "Package repo 'salttest' would be configured."
++            )
++            assert state.result is None
++
++    with subtests.test("Add repository"):
++        ret = _run("pkgrepo.managed")
++        assert ret.failed is False
++        for state in ret:
++            assert state.changes == {"repo": "salttest"}
++            assert state.comment == "Configured package repo 'salttest'"
++            assert state.result is True
++        add_repo_test_passed = True
++
++    if add_repo_test_passed is False:
++        pytest.skip("Adding the repository failed, skipping modification tests.")
++
++    with subtests.test("Add repository again, test"):
++        ret = _run("pkgrepo.managed", test=True)
++        assert ret.failed is False
++        for state in ret:
++            assert state.changes == {}
++            assert state.comment == "Package repo 'salttest' already configured"
++            assert state.result is True
++
++    with subtests.test("Add repository again"):
++        ret = _run("pkgrepo.managed")
++        assert ret.failed is False
++        for state in ret:
++            assert state.result is True
++            assert state.changes == {}
++            assert state.comment == "Package repo 'salttest' already configured"
++
++    with subtests.test("Modify repository, test"):
++        ret = _run("pkgrepo.modified", test=True)
++        assert ret.failed is False
++        for state in ret:
++            assert state.changes == {
++                "comments": {"new": ["# Salt Test (modified)"], "old": None},
++                "refresh": {"new": 1, "old": None},
++                "gpgkey": {
++                    "new": "https://download.opensuse.org/repositories/openSUSE:/Backports:/SLE-15-SP4/standard/repodata/repomd.xml.key",
++                    "old": None,
++                },
++                "name": {
++                    "new": "Salt modified Backports",
++                    "old": "openSUSE Backports for SLE 15 SP4",
++                },
++            }
++            assert state.comment.startswith(
++                "Package repo 'salttest' would be configured."
++            )
++            assert state.result is None
++
++    with subtests.test("Modify repository"):
++        ret = _run("pkgrepo.modified")
++        assert ret.failed is False
++        for state in ret:
++            assert state.result is True
++            assert state.changes == {
++                "name": {
++                    "new": "Salt modified Backports",
++                    "old": "openSUSE Backports for SLE 15 SP4",
++                }
++            }
++            assert state.comment == "Configured package repo 'salttest'"
 diff --git a/tests/pytests/functional/states/test_docker_container.py b/tests/pytests/functional/states/test_docker_container.py
-index 2267399891e..539a2acbf1a 100644
+index 3caf0d4475d..90554d43fe7 100644
 --- a/tests/pytests/functional/states/test_docker_container.py
 +++ b/tests/pytests/functional/states/test_docker_container.py
 @@ -26,6 +26,7 @@ pytestmark = [
@@ -242,7 +438,7 @@ index 2267399891e..539a2acbf1a 100644
      pytest.mark.skip_if_binaries_missing(
          "docker", "dockerd", reason="Docker not installed"
      ),
-@@ -172,6 +173,12 @@ def image(tmp_path_factory):
+@@ -178,6 +179,12 @@ def image(grains, tmp_path_factory):
          # Somehow the above skip_if_binaries_missing marker for docker
          # only get's evaluated after this fixture?!?
          pytest.skip("The `docker` binary is not available")
@@ -256,7 +452,7 @@ index 2267399891e..539a2acbf1a 100644
      image_name = random_string("salt-busybox-", uppercase=False)
  
 diff --git a/tests/pytests/functional/states/test_npm.py b/tests/pytests/functional/states/test_npm.py
-index 2899b7985a1..54db6042716 100644
+index cba4c62f0a0..be1f879b326 100644
 --- a/tests/pytests/functional/states/test_npm.py
 +++ b/tests/pytests/functional/states/test_npm.py
 @@ -3,6 +3,7 @@ import shutil
@@ -279,25 +475,25 @@ index 2899b7985a1..54db6042716 100644
  
  MAX_NPM_VERSION = "5.0.0"
 diff --git a/tests/pytests/functional/states/test_pip_state.py b/tests/pytests/functional/states/test_pip_state.py
-index 1921751b5dc..1f2080f1f86 100644
+index 7fa9314c9af..04db04c87b0 100644
 --- a/tests/pytests/functional/states/test_pip_state.py
 +++ b/tests/pytests/functional/states/test_pip_state.py
-@@ -80,6 +80,10 @@ def create_virtualenv(modules):
- 
+@@ -116,6 +116,10 @@ def _skip_if_pep8_installed(modules, pkg_name):
  
  @pytest.mark.slow_test
+ @pytest.mark.usefixtures("_skip_if_pep8_installed")
 +@pytest.mark.skipif(
 +    bool(salt.utils.path.which("transactional-update")),
 +    reason="Skipping on transactional systems",
 +)
- def test_pip_installed_removed(modules, states):
+ def test_pip_installed_removed(states, pkg_name):
      """
      Tests installed and removed states
 diff --git a/tests/pytests/functional/states/test_user.py b/tests/pytests/functional/states/test_user.py
-index 96b1ec55c88..5eac093ef44 100644
+index 89c021f264f..568e4604420 100644
 --- a/tests/pytests/functional/states/test_user.py
 +++ b/tests/pytests/functional/states/test_user.py
-@@ -13,6 +13,7 @@ import pytest
+@@ -14,6 +14,7 @@ import pytest
  from saltfactories.utils import random_string
  
  import salt.utils.files
@@ -305,7 +501,7 @@ index 96b1ec55c88..5eac093ef44 100644
  import salt.utils.platform
  
  try:
-@@ -137,7 +138,7 @@ def test_user_present_nondefault(grains, modules, states, username, user_home):
+@@ -143,7 +144,7 @@ def test_user_present_nondefault(grains, modules, states, username, user_home):
      if not salt.utils.platform.is_darwin() and not salt.utils.platform.is_windows():
          assert user_home.is_dir()
  
@@ -314,7 +510,7 @@ index 96b1ec55c88..5eac093ef44 100644
          expected_group_name = "users"
      elif grains["os_family"] == "MacOS":
          expected_group_name = "staff"
-@@ -380,6 +381,10 @@ def test_user_present_existing(states, username):
+@@ -407,6 +408,10 @@ def test_user_present_existing(states, username):
  
  
  @pytest.mark.skip_unless_on_linux(reason="underlying functionality only runs on Linux")
@@ -325,7 +521,7 @@ index 96b1ec55c88..5eac093ef44 100644
  def test_user_present_change_groups(modules, states, username, group_1, group_2):
      ret = states.user.present(
          name=username,
-@@ -404,6 +409,10 @@ def test_user_present_change_groups(modules, states, username, group_1, group_2)
+@@ -431,6 +436,10 @@ def test_user_present_change_groups(modules, states, username, group_1, group_2)
  
  
  @pytest.mark.skip_unless_on_linux(reason="underlying functionality only runs on Linux")
@@ -337,10 +533,10 @@ index 96b1ec55c88..5eac093ef44 100644
      modules, states, username, group_1, group_2
  ):
 diff --git a/tests/pytests/integration/cli/test_syndic_eauth.py b/tests/pytests/integration/cli/test_syndic_eauth.py
-index 8dcdd3fbd28..dde4c25bc91 100644
+index d1bd82568bf..54f2a2343f0 100644
 --- a/tests/pytests/integration/cli/test_syndic_eauth.py
 +++ b/tests/pytests/integration/cli/test_syndic_eauth.py
-@@ -6,8 +6,6 @@ import time
+@@ -7,8 +7,6 @@ import time
  
  import pytest
  
@@ -348,13 +544,13 @@ index 8dcdd3fbd28..dde4c25bc91 100644
 -
  docker = pytest.importorskip("docker", minversion="4.0.0")
  
- INSIDE_CONTAINER = os.getenv("HOSTNAME", "") == "salt-test-container"
+ log = logging.getLogger(__name__)
 diff --git a/tests/pytests/integration/daemons/test_memory_leak.py b/tests/pytests/integration/daemons/test_memory_leak.py
-index f2c5307f1a5..869ce72f588 100644
+index b3169dcc6a3..e76fcb2cbb7 100644
 --- a/tests/pytests/integration/daemons/test_memory_leak.py
 +++ b/tests/pytests/integration/daemons/test_memory_leak.py
-@@ -49,7 +49,7 @@ def file_add_delete_sls(testfile_path, base_env_state_tree_root_dir):
- 
+@@ -47,7 +47,7 @@ def file_add_delete_sls(tmp_path, salt_master):
+ @pytest.mark.skip_on_windows(reason="Windows is a spawning platform, won't work")
  @pytest.mark.skip_on_darwin(reason="MacOS is a spawning platform, won't work")
  @pytest.mark.skipif(GITHUB_ACTIONS, reason="Test is failing in GitHub Actions")
 -@pytest.mark.flaky(max_runs=10)
@@ -363,11 +559,11 @@ index f2c5307f1a5..869ce72f588 100644
      max_usg = None
  
 diff --git a/tests/support/pytest/mysql.py b/tests/support/pytest/mysql.py
-index 218c38686e7..6195d53d212 100644
+index fc21e239d5a..c1d99f8d16d 100644
 --- a/tests/support/pytest/mysql.py
 +++ b/tests/support/pytest/mysql.py
-@@ -5,11 +5,19 @@ import attr
- import pytest
+@@ -7,11 +7,19 @@ import pytest
+ from pytestskipmarkers.utils import platform
  from saltfactories.utils import random_string
  
 +import salt.modules.mysql
@@ -387,6 +583,5 @@ index 218c38686e7..6195d53d212 100644
  
  
 -- 
-2.44.0
-
+2.56.1
 

@@ -1,4 +1,4 @@
-From 270fda818beca6cb1a8b0f79f6df33e2cb7dc2d2 Mon Sep 17 00:00:00 2001
+From 1f387b1ee17af89060ff96a676a802e80a29bcf7 Mon Sep 17 00:00:00 2001
 From: Victor Zhestkov <vzhestkov@suse.com>
 Date: Mon, 11 Aug 2025 14:17:57 +0200
 Subject: [PATCH] Improve SL Micro 6.2 detection with grains
@@ -12,10 +12,10 @@ Subject: [PATCH] Improve SL Micro 6.2 detection with grains
  2 files changed, 40 insertions(+)
 
 diff --git a/salt/grains/core.py b/salt/grains/core.py
-index 619969df9a..582b37de94 100644
+index a951462150d..b59716cd889 100644
 --- a/salt/grains/core.py
 +++ b/salt/grains/core.py
-@@ -2376,6 +2376,18 @@ def _legacy_linux_distribution_data(grains, os_release, lsb_has_error):
+@@ -2491,6 +2491,18 @@ def _legacy_linux_distribution_data(grains, os_release, lsb_has_error):
          grains["oscodename"] = oscodename
      if "os" not in grains:
          grains["os"] = _derive_os_grain(grains["osfullname"])
@@ -35,10 +35,10 @@ index 619969df9a..582b37de94 100644
      # family defaults to the os name if not found
      grains["os_family"] = _OS_FAMILY_MAP.get(grains["os"], grains["os"])
 diff --git a/tests/pytests/unit/grains/test_core.py b/tests/pytests/unit/grains/test_core.py
-index c15a3b4360..135c40bc2b 100644
+index 0bd56a2cbb7..e40b386bf2a 100644
 --- a/tests/pytests/unit/grains/test_core.py
 +++ b/tests/pytests/unit/grains/test_core.py
-@@ -841,6 +841,34 @@ def test_suse_os_grains_tumbleweed():
+@@ -862,6 +862,34 @@ def test_suse_os_grains_tumbleweed():
      _run_suse_os_grains_tests(_os_release_data, {}, expectation)
  
  
@@ -74,5 +74,5 @@ index c15a3b4360..135c40bc2b 100644
  def test_debian_9_os_grains():
      """
 -- 
-2.50.1
+2.56.1
 

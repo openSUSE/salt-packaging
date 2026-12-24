@@ -1,12 +1,12 @@
-From 76f2b98a3a9b9a49903a4d3b47dca0f2311bd7af Mon Sep 17 00:00:00 2001
+From aa146ce10236533218283ed79c0529200f9f9ed9 Mon Sep 17 00:00:00 2001
 From: Alexander Graul <agraul@suse.com>
 Date: Tue, 18 Jan 2022 19:07:34 +0100
-Subject: [PATCH] Revert "Fixing a use case when multiple inotify beacons
- are defined but when notifications are fired the configuration fron the first
- beacon are used." Revert "Adding a util function to remove hidden (options
- starting with underscore) from the beacon configuration. This is used when
- the beacons loop through the configuration, eg. status beacon, and expect
- certain options."
+Subject: [PATCH] Revert "Fixing a use case when multiple inotify
+ beacons are defined but when notifications are fired the configuration fron
+ the first beacon are used." Revert "Adding a util function to remove hidden
+ (options starting with underscore) from the beacon configuration. This is
+ used when the beacons loop through the configuration, eg. status beacon, and
+ expect certain options."
 
 This reverts commit 68a891ab2fe53ebf329b9c83b875f3575e87e266.
 This reverts commit 66c58dedf8c364eaeb35c5adce8bcc8fe5c1219a.
@@ -21,22 +21,22 @@ This reverts commit 66c58dedf8c364eaeb35c5adce8bcc8fe5c1219a.
  7 files changed, 11 insertions(+), 49 deletions(-)
 
 diff --git a/salt/beacons/__init__.py b/salt/beacons/__init__.py
-index b346c2a648..90918cba5b 100644
+index 52e135638fc..ab5cc26aa6a 100644
 --- a/salt/beacons/__init__.py
 +++ b/salt/beacons/__init__.py
-@@ -94,7 +94,6 @@ class Beacon:
+@@ -144,7 +144,6 @@ class Beacon:
                      log.error("Configuration for beacon must be a list.")
                      continue
  
 -            b_config[mod].append({"_beacon_name": mod})
-             fun_str = "{}.beacon".format(beacon_name)
+             fun_str = f"{beacon_name}.beacon"
              if fun_str in self.beacons:
                  runonce = self._determine_beacon_config(
 diff --git a/salt/beacons/diskusage.py b/salt/beacons/diskusage.py
-index 5be33ff975..0b8d7c53e1 100644
+index da904cfa520..972323a7c88 100644
 --- a/salt/beacons/diskusage.py
 +++ b/salt/beacons/diskusage.py
-@@ -8,7 +8,6 @@ Beacon to monitor disk usage.
+@@ -9,7 +9,6 @@ Beacon to monitor disk usage.
  import logging
  import re
  
@@ -44,7 +44,7 @@ index 5be33ff975..0b8d7c53e1 100644
  import salt.utils.platform
  
  try:
-@@ -83,8 +82,6 @@ def beacon(config):
+@@ -84,8 +83,6 @@ def beacon(config):
      it will override the previously defined threshold.
  
      """
@@ -54,7 +54,7 @@ index 5be33ff975..0b8d7c53e1 100644
      ret = []
      for mounts in config:
 diff --git a/salt/beacons/inotify.py b/salt/beacons/inotify.py
-index 283b84fdc7..0dc60662a6 100644
+index 3b11322319b..0dc60662a62 100644
 --- a/salt/beacons/inotify.py
 +++ b/salt/beacons/inotify.py
 @@ -67,19 +67,17 @@ def _get_notifier(config):
@@ -62,7 +62,7 @@ index 283b84fdc7..0dc60662a6 100644
      Check the context for the notifier and construct it if not present
      """
 -    beacon_name = config.get("_beacon_name", "inotify")
--    notifier = "{}.notifier".format(beacon_name)
+-    notifier = f"{beacon_name}.notifier"
 -    if notifier not in __context__:
 +    if "inotify.notifier" not in __context__:
          __context__["inotify.queue"] = collections.deque()
@@ -106,7 +106,7 @@ index 283b84fdc7..0dc60662a6 100644
  def close(config):
 -    config = salt.utils.beacons.list_to_dict(config)
 -    beacon_name = config.get("_beacon_name", "inotify")
--    notifier = "{}.notifier".format(beacon_name)
+-    notifier = f"{beacon_name}.notifier"
 -    if notifier in __context__:
 -        __context__[notifier].stop()
 -        del __context__[notifier]
@@ -114,7 +114,7 @@ index 283b84fdc7..0dc60662a6 100644
 +        __context__["inotify.notifier"].stop()
 +        del __context__["inotify.notifier"]
 diff --git a/salt/beacons/napalm_beacon.py b/salt/beacons/napalm_beacon.py
-index 122d56edb7..692fbe07aa 100644
+index e1c97415bf8..60693158689 100644
 --- a/salt/beacons/napalm_beacon.py
 +++ b/salt/beacons/napalm_beacon.py
 @@ -168,9 +168,10 @@ with a NTP server at a stratum level greater than 5.
@@ -140,10 +140,10 @@ index 122d56edb7..692fbe07aa 100644
      log.debug(config)
      ret = []
 diff --git a/salt/beacons/status.py b/salt/beacons/status.py
-index aa5aa13b47..e2c3177ea8 100644
+index 8c1210e7dbc..53b5063f08a 100644
 --- a/salt/beacons/status.py
 +++ b/salt/beacons/status.py
-@@ -91,7 +91,6 @@ import datetime
+@@ -92,7 +92,6 @@ import datetime
  import logging
  
  import salt.exceptions
@@ -151,7 +151,7 @@ index aa5aa13b47..e2c3177ea8 100644
  import salt.utils.platform
  
  log = logging.getLogger(__name__)
-@@ -119,9 +118,6 @@ def beacon(config):
+@@ -120,9 +119,6 @@ def beacon(config):
      log.debug(config)
      ctime = datetime.datetime.utcnow().isoformat()
  
@@ -162,10 +162,10 @@ index aa5aa13b47..e2c3177ea8 100644
          config = [
              {
 diff --git a/tests/pytests/unit/beacons/test_inotify.py b/tests/pytests/unit/beacons/test_inotify.py
-index 30a9a91db4..678a528529 100644
+index 07907cecfc2..dae44c7b003 100644
 --- a/tests/pytests/unit/beacons/test_inotify.py
 +++ b/tests/pytests/unit/beacons/test_inotify.py
-@@ -263,7 +263,6 @@ def test_multi_files_exclude(tmp_path):
+@@ -271,7 +271,6 @@ def test_multi_files_exclude(tmp_path):
  
  
  # Check __get_notifier and ensure that the right bits are in __context__
@@ -173,7 +173,7 @@ index 30a9a91db4..678a528529 100644
  def test__get_notifier():
      config = {
          "files": {
-@@ -293,10 +292,8 @@ def test__get_notifier():
+@@ -301,10 +300,8 @@ def test__get_notifier():
              },
          },
          "coalesce": True,
@@ -186,14 +186,13 @@ index 30a9a91db4..678a528529 100644
 -    assert "httpd.inotify.notifier" in inotify.__context__
 +    assert "inotify.notifier" in inotify.__context__
 diff --git a/tests/pytests/unit/test_beacons.py b/tests/pytests/unit/test_beacons.py
-index 217cd5c6a4..855e271d7d 100644
+index a247689c3d3..1e65869a2af 100644
 --- a/tests/pytests/unit/test_beacons.py
 +++ b/tests/pytests/unit/test_beacons.py
-@@ -104,20 +104,3 @@ def test_beacon_module(minion_opts):
-         }
+@@ -105,23 +105,6 @@ def test_beacon_module(minion_opts):
      ]
      assert ret == _expected
--
+ 
 -    # Ensure that "beacon_name" is available in the call to the beacon function
 -    name = "ps.beacon"
 -    mocked = {name: MagicMock(return_value=_expected)}
@@ -210,7 +209,10 @@ index 217cd5c6a4..855e271d7d 100644
 -    with patch.object(beacon, "beacons", mocked) as patched:
 -        beacon.process(minion_opts["beacons"], minion_opts["grains"])
 -        patched[name].assert_has_calls(calls)
+-
+ 
+ def test_close_beacons_calls_close_on_modules(minion_opts):
+     """
 -- 
-2.39.2
-
+2.56.1
 

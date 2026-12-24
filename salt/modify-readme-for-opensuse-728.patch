@@ -1,182 +1,76 @@
-From ffc966a4173e9f359f9d00cb8bc86826c5749d8f Mon Sep 17 00:00:00 2001
+From ac5e7c05444fb59825eeb01462b7987412d9cf4b Mon Sep 17 00:00:00 2001
 From: Marek Czernek <marek.czernek@suse.com>
 Date: Wed, 3 Sep 2025 10:20:38 +0200
 Subject: [PATCH] Modify README for openSUSE (#728)
 
 ---
- AUTHORS          | 110 +-------
- CONTRIBUTING.rst | 701 -----------------------------------------------
- README.rst       | 117 ++------
- SECURITY.md      | 129 ---------
- SUPPORT.rst      |  26 +-
- 5 files changed, 40 insertions(+), 1043 deletions(-)
+ CONTRIBUTING.rst | 730 -----------------------------------------------
+ README.rst       | 108 ++-----
+ SECURITY.md      | 117 --------
+ SUPPORT.rst      |   3 +-
+ 4 files changed, 23 insertions(+), 935 deletions(-)
  delete mode 100644 CONTRIBUTING.rst
  delete mode 100644 SECURITY.md
 
-diff --git a/AUTHORS b/AUTHORS
-index e6d611cf2a9..7d645d49670 100644
---- a/AUTHORS
-+++ b/AUTHORS
-@@ -8,114 +8,28 @@ Whos Who in Salt
- The Man With the Plan
- ----------------------------
- 
--Thomas S. Hatch is the main developer of Salt. He is the founder, owner,
--maintainer and lead of the Salt project, as well as author of the majority
--of the Salt code and documentation.
-+Thomas S. Hatch is the creator of Salt. He was the founder, owner,
-+maintainer that lead Salt project, as well as author of the majority
-+of initial Salt code and documentation.
- 
--Documentation System
------------------------------
-+SaltStack, Inc. was acquired by VMware in 2020. In 2023, VMware was
-+acquired by Broadcom.
- 
--The documentation system was put together by Seth House, much of the
--documentation is being maintained by Seth.
-+The Salt Project core team of developers are employed by Broadcom.
- 
--Developers
-+Documentation System
- ----------------------------
- 
--Aaron Bull Schaefer <aaron@elasticdog.com>
--Aaron Toponce <aaron.toponce@gmail.com>
--Andrew Hammond <andrew.george.hammond@gmail.com>
--Aditya Kulkarni <adi@saltstack.com>
--Alexander Pyatkin <asp@thexyz.net>
--Andre Sachs <andre@sachs.nom.za>
--Andrew Colin Kissa <andrew@topdog.za.net>
--Andrew Kuhnhausen <trane@errstr.com>
--Antti Kaihola <akaihol+github@ambitone.com>
--archme <archme.mail@gmail.com>
--Brad Barden <brad@mifflinet.net>
--Bret Palsson <bretep@gmail.com>
--Brian Wagner <wags@wagsworld.net>
--C. R. Oldham <cr@saltstack.com>
--Carl Loa Odin <carlodin@gmail.com>
--Carlo Pires <carlopires@gmail.com>
--Chris Rebert <chris.rebert@hulu.com>
--Chris Scheller <schelcj@umich.edu>
--Christer Edwards <christer.edwards@gmail.com>
--Clint Savage <herlo1@gmail.com>
--Colton Myers <cmyers@saltstack.com>
--Corey Quinn <corey@sequestered.net>
--Corin Kochenower <ckochenower@saltstack.com>
--Dan Garthwaite <dan@garthwaite.org>
--Daniel Wallace <danielwallace at gtmanfred dot com>
--David Boucha <boucha@gmail.com>
--David Pravec <alekibango@pravec.tk>
--deutsche
--Dmitry Kuzmenko <dkuzmenko@saltstack.com>
--Doug Renn <renn@nestegg.com>
--Eivind Uggedal <eivind@uggedal.com>
--epoelke@gmail.com <epoelke@heartflow.com>
--Eric Poelke <epoelke@gmail.com>
--Erik Nolte <enolte@beyondoblivion.com>
--Evan Borgstrom <evan@fatbox.ca>
--Forrest Alvarez <forrest.alvarez@gmail.com>
--Fred Reimer <freimer@freimer.org>
--Henrik Holmboe <henrik@holmboe.se>
--Gareth J. Greenaway <gareth@wiked.org>
--Jacob Albretsen <jakea@xmission.com>
--Jed Glazner <jglazner@coldcrow.com>
--Jeff Bauer <jbauer@rubic.com>
--Jeff Hutchins <jhutchins@getjive.com>
--Jeffrey C. Ollie <jeff@ocjtech.us>
--Jeff Schroeder <jeffschroeder@computer.org>
--Johnny Bergström
--Jonas Buckner <buckner.jonas@gmail.com>
--Jonathan Harker <k.jonathan.harker@hp.com>
--Joseph Hall <joseph@saltstack.com>
--Josmar Dias <josmarnet@gmail.com>
--Kent Tenney <ktenney@gmail.com>
--lexual
--Marat Shakirov
--Marc Abramowitz <marc+github@marc-abramowitz.com>
--Martin Schnabel <mb0@mb0.org>
--Mathieu Le Marec - Pasquet <kiorky@cryptelium.net>
--Matt Black
--Matthew Printz <hipokrit@gmail.com>
--Matthias Teege <matthias-git@mteege.de>
--Maxim Burgerhout <maxim@wzzrd.com>
--Mickey Malone <mickey.malone@gmail.com>
--Michael Steed <msteed@saltstack.com>
--Mike Place <mp@saltstack.com>
--Mircea Ulinic <ping@mirceaulinic.net>
--Mitch Anderson <mitch@metauser.net>
--Mostafa Hussein <mostafa.hussein91@gmail.com>
--Nathaniel Whiteinge <seth@eseth.com>
--Nicolas Delaby <nicolas.delaby@ezeep.com>
--Nicole Thomas <nicole@saltstack.com>
--Nigel Owen <nigelowen2.gmail.com>
--Nitin Madhok <nmadhok@g.clemson.edu>
--Oleg Anashkin <oleg.anashkin@gmail.com>
--Pedro Algarvio <pedro@algarvio.me>
--Peter Baumgartner
--Pierre Carrier <pierre@spotify.com>
--Rhys Elsmore <me@rhys.io>
--Rafael Caricio <rafael@caricio.com>
--Robert Fielding
--Sean Channel <pentabular@gmail.com>
--Seth House <seth@eseth.com>
--Seth Vidal <skvidal@fedoraproject.org>
--Stas Alekseev <stas.alekseev@gmail.com>
--Thibault Cohen <titilambert@gmail.com>
--Thomas Schreiber <tom@rizumu.us>
--Thomas S Hatch <thatch45@gmail.com>
--Tor Hveem <xt@bash.no>
--Travis Cline <travis.cline@gmail.com>
--Wieland Hoffmann <themineo+github@gmail.com>
-+The initial documentation system was put together by Seth House.
- 
-+Documentation is now primarily maintained by the Salt Project core team and
-+community members.
- 
- Growing Community
- --------------------------------
- 
--Salt is a rapidly growing project with a large community, to view all
--contributors please check Github, this file can sometimes be out of date:
-+Salt is a rapidly growing project with a large community, and has had more than
-+2,400 contributors over the years. To view all contributors, please check Github:
- 
- https://github.com/saltstack/salt/graphs/contributors
- 
 diff --git a/CONTRIBUTING.rst b/CONTRIBUTING.rst
 deleted file mode 100644
-index cd24612df49..00000000000
+index 8cb45984f12..00000000000
 --- a/CONTRIBUTING.rst
 +++ /dev/null
-@@ -1,701 +0,0 @@
--============
--Contributing
--============
+@@ -1,730 +0,0 @@
+-==============================================
+-Contributing to Salt: A Guide for Contributors
+-==============================================
 -
--So you want to contribute to the Salt project? Excellent! You can help
--in a number of ways:
+-So, you want to contribute to the Salt project? That's fantastic! There are many
+-ways you can help improve Salt:
 -
---  Use Salt and open well-written bug reports.
---  Join a `working group <https://github.com/saltstack/community>`__.
---  Answer questions on `irc <https://web.libera.chat/#salt>`__,
--   the `community Slack <https://join.slack.com/t/saltstackcommunity/shared_invite/zt-3av8jjyf-oBQ2M0vhXOhJpNpRkPWBvg>`__,
--   the `salt-users mailing
--   list <https://groups.google.com/forum/#!forum/salt-users>`__,
--   `Server Fault <https://serverfault.com/questions/tagged/saltstack>`__,
--   or `r/saltstack on Reddit <https://www.reddit.com/r/saltstack/>`__.
---  Fix bugs.
---  `Improve the documentation <https://saltstack.gitlab.io/open/docs/docs-hub/topics/contributing.html>`__.
--- Provide workarounds, patches, or other code without tests.
--- Tell other people about problems you solved using Salt.
+-- Use Salt and report bugs with clear, detailed descriptions.
+-- Join a `working group <https://github.com/saltstack/community>`__ to
+-  collaborate with other contributors.
+-- Answer questions on platforms like
+-  the `community Discord <https://discord.com/invite/J7b7EscrAs>`__,
+-  the `salt-users mailing list <https://groups.google.com/forum/#!forum/salt-users>`__,
+-  `Server Fault <https://serverfault.com/questions/tagged/saltstack>`__,
+-  or `r/saltstack on Reddit <https://www.reddit.com/r/saltstack/>`__.
+-- Fix bugs or contribute to the `documentation <https://saltstack.gitlab.io/open/docs/docs-hub/topics/contributing.html>`__.
+-- Submit workarounds, patches, or code (even without tests).
+-- Share your experiences and solutions to problems you've solved using Salt.
 -
--If you'd like to update docs or fix an issue, you're going to need the
--Salt repo. The best way to contribute is using
--`Git <https://git-scm.com/>`__.
+-Choosing the Right Branch for Your Pull Request
+-===============================================
 -
+-We appreciate your contributions to the project! To ensure a smooth and
+-efficient workflow, please follow these guidelines when submitting a Pull
+-Request. Each type of contribution—whether it's fixing a bug, adding a feature,
+-updating documentation, or fixing tests—should be targeted at the appropriate
+-branch. This helps us manage changes effectively and maintain stability across
+-versions.
 -
--Environment setup
--=================
+-- **Bug Fixes:**
+-
+-  Create your Pull Request against the oldest supported branch where the bug
+-  exists. This ensures that the fix can be applied to all relevant versions.
+-
+-- **New Features**:
+-
+-  For new features or enhancements, create your Pull Request against the master
+-  branch.
+-
+-- **Documentation Updates:**
+-
+-  Documentation changes should be made against the master branch, unless they
+-  are related to a bug fix, in which case they should follow the same branch as
+-  the bug fix.
+-
+-- **Test Fixes:**
+-
+-  Pull Requests that fix broken or failing tests should be created against the
+-  oldest supported branch where the issue occurs.
+-
+-Setting Up Your Salt Development Environment
+-============================================
+-
 -To hack on Salt or the docs you're going to need to set up your
 -development environment. If you already have a workflow that you're
 -comfortable with, you can use that, but otherwise this is an opinionated
@@ -240,7 +134,7 @@ index cd24612df49..00000000000
 -
 -::
 -
--   pyenv install 3.7.0
+-   pyenv install 3.9.18
 -
 -If that fails, don't panic! You're probably just missing some build
 -dependencies. Check out `pyenv common build
@@ -251,7 +145,7 @@ index cd24612df49..00000000000
 -
 -::
 -
--   pyenv virtualenv 3.7.0 salt
+-   pyenv virtualenv 3.9.18 salt
 -
 -Then activate it:
 -
@@ -261,7 +155,7 @@ index cd24612df49..00000000000
 -
 -Sweet! Now you're ready to clone Salt so you can start hacking away! If
 -you get stuck at any point, check out the resources at the beginning of
--this guide. IRC and Slack are particularly helpful places to go.
+-this guide. Discord and GitHub Discussions are particularly helpful places to go.
 -
 -
 -Get the source!
@@ -473,8 +367,8 @@ index cd24612df49..00000000000
 -
 -   ::
 -
--       pyenv install 3.7.15
--       pyenv virtualenv 3.7.15 salt-docs
+-       pyenv install 3.9.18
+-       pyenv virtualenv 3.9.18 salt-docs
 -       echo 'salt-docs' > .python-version
 -
 -#. Activate `pyenv` if it's not auto-activated:
@@ -613,8 +507,8 @@ index cd24612df49..00000000000
 -
 -::
 -
--   kill -INT $(pgrep salt-master)
--   kill -INT $(pgrep salt-minion)
+-   kill -INT $(pgrep -f salt-master)
+-   kill -INT $(pgrep -f salt-minion)
 -
 -If you'd rather not use ``kill``, you can have a couple of terminals
 -open with your salt virtualenv activated and omit the ``--daemon``
@@ -629,7 +523,7 @@ index cd24612df49..00000000000
 -to be unit tests. Testing is `a whole topic on its
 -own <https://docs.saltproject.io/en/master/topics/tutorials/writing_tests.html>`__,
 -But you may also want to write functional or integration tests. You'll
--find those in the ``salt/tests`` directory.
+-find those in the ``tests/`` directory.
 -
 -When you're thinking about tests to write, the most important thing to
 -keep in mind is, “What, exactly, am I testing?” When a test fails, you
@@ -665,7 +559,7 @@ index cd24612df49..00000000000
 -
 -::
 -
--   python -m nox -e "test-3(coverage=False)" -- tests/unit/cli/test_batch.py
+-   python -m nox -e "test-3(coverage=False)" -- tests/pytests/unit/cli/test_batch.py
 -
 -It's a good idea to install
 -`espeak <https://github.com/espeak-ng/espeak-ng>`__ or use ``say`` on
@@ -674,7 +568,7 @@ index cd24612df49..00000000000
 -
 -::
 -
--   python -m nox -e "test-3(coverage=False)" -- tests/unit/cli/test_batch.py; espeak "Tests done, woohoo!"
+-   python -m nox -e "test-3(coverage=False)" -- tests/pytests/unit/cli/test_batch.py; espeak "Tests done, woohoo!"
 -
 -That way you don't have to keep monitoring the actual test run.
 -
@@ -690,7 +584,7 @@ index cd24612df49..00000000000
 -* --core-tests - Tests of any speed that test the root parts of salt.
 -* --flaky-jail - Test that need to be temporarily skipped.
 -
--In Your PR, you can enable or disable test groups by setting a label.
+-In your PR, you can enable or disable test groups by setting a label.
 -All fast, slow, and core tests specified in the change file will always run.
 -
 -* test:no-fast
@@ -715,7 +609,7 @@ index cd24612df49..00000000000
 -our changelog, and use towncrier to generate it for each release. As a
 -contributor, all that means is that you need to add a file to the
 -``salt/changelog`` directory, using the ``<issue #>.<type>`` format. For
--instanch, if you fixed issue 123, you would do:
+-instance, if you fixed issue 123, you would do:
 -
 -::
 -
@@ -729,6 +623,9 @@ index cd24612df49..00000000000
 -
 -This will also help you out, because when you go to create the PR it
 -will automatically insert the body of your commit messages.
+-
+-See the `changelog <https://docs.saltproject.io/en/latest/topics/development/changelog.html>`__
+-docs for more information.
 -
 -
 -Pull request time!
@@ -754,7 +651,7 @@ index cd24612df49..00000000000
 -kind of communication within that business day. If your tests are
 -passing and we're not in a code freeze, ideally your code will be merged
 -that week or month. If you haven't heard from your assigned reviewer, ping them
--on GitHub, `irc <https://web.libera.chat/#salt>`__, or Community Slack.
+-on GitHub or `Community Discord <https://discord.com/invite/J7b7EscrAs>`__.
 -
 -It's likely that your reviewer will leave some comments that need
 -addressing - it may be a style change, or you forgot a changelog entry,
@@ -852,56 +749,57 @@ index cd24612df49..00000000000
 -
 -   .nox/pytest-parametrized-3-crypto-none-transport-zeromq-coverage-false/bin/python -m pip install pygit2
 diff --git a/README.rst b/README.rst
-index 77806aa14a3..1a7c5690ce6 100644
+index 691fb5af61a..d64188b4798 100644
 --- a/README.rst
 +++ b/README.rst
-@@ -1,18 +1,6 @@
+@@ -1,14 +1,10 @@
  .. image:: https://img.shields.io/github/license/saltstack/salt
     :alt: Salt Project License: Apache v2.0
 -   :target: https://github.com/saltstack/salt/blob/master/LICENSE
--
++   :target: https://github.com/openSUSE/salt/blob/master/LICENSE
+ 
 -.. image:: https://img.shields.io/pypi/dm/salt?label=pypi%20downloads
 -   :alt: PyPi Package Downloads
 -   :target: https://pypi.org/project/salt
 -
--.. image:: https://img.shields.io/lgtm/grade/python/github/saltstack/salt
--   :alt: PyPi Package Downloads
--   :target: https://lgtm.com/projects/g/saltstack/salt/context:python
--
--.. image:: https://img.shields.io/badge/slack-@saltstackcommunity-blue.svg?logo=slack
--   :alt: Salt Project Slack Community
--   :target: https://join.slack.com/t/saltstackcommunity/shared_invite/zt-3av8jjyf-oBQ2M0vhXOhJpNpRkPWBvg
-+   :target: https://github.com/openSUSE/salt/blob/master/LICENSE
+-.. image:: https://img.shields.io/badge/discord-SaltProject-blue.svg?logo=discord
+-   :alt: Salt Project Discord Community
+-   :target: https://discord.com/invite/J7b7EscrAs
++.. image:: https://img.shields.io/twitch/status/saltprojectoss
++   :alt: Salt Project Twitch Channel
++   :target: https://www.twitch.tv/saltprojectoss
  
- .. image:: https://img.shields.io/twitch/status/saltprojectoss
-    :alt: Salt Project Twitch Channel
-@@ -34,7 +22,7 @@
+ .. image:: https://img.shields.io/reddit/subreddit-subscribers/saltstack?style=social
+    :alt: Salt Project subreddit
+@@ -26,7 +22,7 @@
     :alt: Salt Project Logo
  
  * `Latest Salt Documentation`_
 -* `Open an issue`_ (bug report, feature request, etc.)
 +* `Open an issue <https://github.com/openSUSE/salt/issues/new/choose>`_ (bug report, feature request, etc.)
  
- *Salt is the world's fastest, most intelligent and scalable automation*
- *engine.*
-@@ -69,56 +57,40 @@ In addition to configuration management Salt can also:
+ .. note::
+    When using ``salt-cloud -p`` with a profile, pass only the VM name on the
+@@ -66,31 +62,16 @@ In addition to configuration management Salt can also:
    outages, common administration problems, or other important events.
  
  
 -About our sponsors
 -==================
--Salt powers VMware's `vRealize Automation SaltStack Config`_, and can be found
+-
+-Salt powers VMware by Broadcom's `VMware Salt`_
+-(previously Aria Automation Config / vRealize Automation SaltStack Config / SaltStack Enterprise), and can be found
 -under the hood of products from Juniper, Cisco, Cloudflare, Nutanix, SUSE, and
 -Tieto, to name a few.
 -
--The original sponsor of our community, SaltStack, was `acquired by VMware in 2020 <https://www.vmware.com/company/acquisitions/saltstack.html>`_.
--The Salt Project remains an open source ecosystem that VMware supports and
--contributes to. VMware ensures the code integrity and quality of the Salt
+-The original sponsor of our community, SaltStack, was acquired by VMware in 2020.
+-`VMware was later acquired by Broadcom in 2023 <https://investors.broadcom.com/news-releases/news-release-details/broadcom-completes-acquisition-vmware>`__.
+-The Salt Project remains an open source ecosystem that Broadcom supports and
+-contributes to. Broadcom ensures the code integrity and quality of the Salt
 -modules by acting as the official sponsor and manager of the Salt project. Many
--of the core Salt Project contributors are also VMware employees. This team
+-of the core Salt Project contributors are also Broadcom employees. This team
 -carefully reviews and enhances the Salt modules to ensure speed, quality, and
 -security.
--
 -
  Download and install Salt
  =========================
@@ -910,19 +808,18 @@ index 77806aa14a3..1a7c5690ce6 100644
 -`supported operating systems <https://docs.saltproject.io/salt/install-guide/en/latest/topics/salt-supported-operating-systems.html>`_
 -for more information.
 +Salt is distributed for most currently supported SUSE and openSUSE operating systems.
- 
--To download and install Salt, see:
--* `The Salt install guide <https://docs.saltproject.io/salt/install-guide/en/latest/index.html>`_
--* `Salt Project repository <https://packages.broadcom.com/artifactory/saltproject-generic/>`_
--* `Salt Project debian repository <https://packages.broadcom.com/artifactory/saltproject-deb/>`_
--* `Salt Project redhat repository <https://packages.broadcom.com/artifactory/saltproject-rpm/>`_
++
 +Execute the following commands to install Salt:
 +
 +.. code-block:: shell
-+
+ 
+-To download and install Salt, see:
 +   zypper ref
 +   zypper install salt salt-master salt-minion
  
+ * `The Salt install guide <https://docs.saltproject.io/salt/install-guide/en/latest/index.html>`_
+     * `Salt Project Repository: Linux (RPM) <https://packages.broadcom.com/artifactory/saltproject-rpm>`__ - Where Salt ``rpm`` packages are officially stored and distributed.
+@@ -99,26 +80,26 @@ To download and install Salt, see:
  
  Technical support
  =================
@@ -930,7 +827,8 @@ index 77806aa14a3..1a7c5690ce6 100644
 -
 -To join our community forum where you can exchange ideas, best practices,
 -discuss technical support questions, and talk to project maintainers, join our
--Slack workspace: `Salt Project Community Slack`_
+-Discord server: `Salt Project Community Discord`_
+-
 +Report bugs or problems using Salt by opening an issue: `<https://github.com/openSUSE/salt/issues>`_
  
  
@@ -956,13 +854,13 @@ index 77806aa14a3..1a7c5690ce6 100644
  Keep an eye on the Salt Project
  `Security Announcements <https://saltproject.io/security-announcements/>`_
  landing page. Salt Project recommends subscribing to the
-@@ -126,65 +98,14 @@ landing page. Salt Project recommends subscribing to the
+@@ -126,59 +107,14 @@ landing page. Salt Project recommends subscribing to the
  to receive notification when new information is available regarding security
  announcements.
  
 -Other channels to receive security announcements include the
 -`Salt Community mailing list <https://groups.google.com/forum/#!forum/salt-users>`_
--and the `Salt Project Community Slack`_.
+-and the `Salt Project Community Discord`_.
 -
 -
 -Responsibly reporting security vulnerabilities
@@ -987,11 +885,9 @@ index 77806aa14a3..1a7c5690ce6 100644
 -`Code of Conduct <https://github.com/saltstack/salt/blob/master/CODE_OF_CONDUCT.md>`_.
 -Also, check out some of our community resources including:
 -
--* `Salt Project Community Wiki <https://github.com/saltstack/community/wiki>`_
--* `Salt Project Community Slack`_
--* `Salt Project: IRC on LiberaChat <https://web.libera.chat/#salt>`_
+-* `Salt Project Community Discord`_
 -* `Salt Project YouTube channel <https://www.youtube.com/channel/UCpveTIucFx9ljGelW63-BWg>`_
--* `Salt Project Twitch channel <https://www.twitch.tv/saltprojectoss>`_
+-* `Salt Project Community Notes and Wiki <https://github.com/saltstack/community/>`_
 -
 -There are lots of ways to get involved in our community. Every month, there are
 -around a dozen opportunities to meet with other contributors and the Salt Core
@@ -999,10 +895,8 @@ index 77806aa14a3..1a7c5690ce6 100644
 -to the **Salt Project Community Events Calendar** on the main
 -`<https://saltproject.io>`_ website.
 -
--If you have additional questions, email us at saltproject@vmware.com or reach out
--directly to the Community Manager, Jimmy Chunga via Slack. We'd be glad to
--have you join our community!
--
+-If you have additional questions, email us at saltproject.pdl@broadcom.com or reach out
+-directly to the Community Discord. We'd be glad to have you join our community!
  
  License
  =======
@@ -1016,101 +910,87 @@ index 77806aa14a3..1a7c5690ce6 100644
  A complete list of attributions and dependencies can be found here:
 -`salt/DEPENDENCIES.md <https://github.com/saltstack/salt/blob/master/DEPENDENCIES.md>`_
 -
--.. _Salt Project Community Slack: https://join.slack.com/t/saltstackcommunity/shared_invite/zt-3av8jjyf-oBQ2M0vhXOhJpNpRkPWBvg
--.. _vRealize Automation SaltStack Config: https://www.vmware.com/products/vrealize-automation/saltstack-config.html
+-.. _Salt Project Community Discord: https://discord.com/invite/J7b7EscrAs
+-.. _VMware Salt: https://techdocs.broadcom.com/us/en/vmware-cis/other/vmware-salt/8-18.html
 -.. _Latest Salt Documentation: https://docs.saltproject.io/en/latest/
 -.. _Open an issue: https://github.com/saltstack/salt/issues/new/choose
 -.. _SECURITY.md: https://github.com/saltstack/salt/blob/master/SECURITY.md
--.. _Calendar html: https://outlook.office365.com/owa/calendar/105f69bacd4541baa849529aed37eb2d@vmware.com/434ec2155b2b4cce90144c87f0dd03d56626754050155294962/calendar.html
--.. _Calendar ics: https://outlook.office365.com/owa/calendar/105f69bacd4541baa849529aed37eb2d@vmware.com/434ec2155b2b4cce90144c87f0dd03d56626754050155294962/calendar.ics
 +`salt/DEPENDENCIES.md <https://github.com/openSUSE/salt/blob/master/DEPENDENCIES.md>`_
 diff --git a/SECURITY.md b/SECURITY.md
 deleted file mode 100644
-index b161605e9f0..00000000000
+index eaf22ee8b5e..00000000000
 --- a/SECURITY.md
 +++ /dev/null
-@@ -1,129 +0,0 @@
+@@ -1,117 +0,0 @@
 -# SaltStack's Security Disclosure Policy
 -
 -**Email**
--- security@saltstack.com
+-- saltproject-security.pdl@broadcom.com
 -
 -**GPG key ID:**
--- 4EA0793D
+-- 37654A06
 -
 -**GPG key fingerprint:**
--- `8ABE 4EFC F0F4 B24B FF2A  AF90 D570 F2D3 4EA0 793D`
+-- `99EF 26F2 6469 2D24 973A 7007 E8BF 76A7 3765 4A06`
 -
 -**GPG Public Key**
 -
 -```
 ------BEGIN PGP PUBLIC KEY BLOCK-----
 -
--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
--vtBIWO4LPeGEvb2Gs65PL2eouOqU6yvBr5Y=
--=F/97
+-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
+-=pPmt
 ------END PGP PUBLIC KEY BLOCK-----
 -```
 -
--The SaltStack Security Team is available at security@saltstack.com for
+-The SaltStack Security Team is available at saltproject-security.pdl@broadcom.com for
 -security-related bug reports or questions.
 -
 -We request the disclosure of any security-related bugs or issues be reported
@@ -1124,7 +1004,7 @@ index b161605e9f0..00000000000
 -seriously. Our disclosure policy is intended to resolve security issues as
 -quickly and safely as is possible.
 -
--1.  A security report sent to security@saltstack.com is assigned to a team
+-1.  A security report sent to saltproject-security.pdl@broadcom.com is assigned to a team
 -    member. This person is the primary contact for questions and will
 -    coordinate the fix, release, and announcement.
 -
@@ -1160,50 +1040,16 @@ index b161605e9f0..00000000000
 -- [Docs: Salt Best Practices](https://docs.saltproject.io/en/master/topics/best_practices.html)
 -- [Blog: How I Hardened My Salt Environment](https://saltproject.io/blog/how-i-hardened-my-salt-environment/)
 diff --git a/SUPPORT.rst b/SUPPORT.rst
-index bfe9d1cbeae..8731c1f6a3c 100644
+index 6d808313f0d..8731c1f6a3c 100644
 --- a/SUPPORT.rst
 +++ b/SUPPORT.rst
-@@ -1,17 +1,10 @@
--Get SaltStack Support and Help
--==============================
-+Get Salt Project Support and Help
-+=================================
- 
--**IRC Chat** - Join the vibrant, helpful and positive SaltStack chat room in
--LiberaChat at #salt. There is no need to introduce yourself, or ask permission
--to join in, just help and be helped! Make sure to wait for an answer, sometimes
--it may take a few moments for someone to reply.
-+**Salt Project Discord** - Join the Salt Project Community Discord!
-+Use the following link to join the Discord server:
- 
--`<https://web.libera.chat/#salt>`_
--
--**SaltStack Slack** - Alongside IRC is our SaltStack Community Slack for the
--SaltStack Working groups. Use the following link to request an invitation.
--
--`<https://join.slack.com/t/saltstackcommunity/shared_invite/zt-3av8jjyf-oBQ2M0vhXOhJpNpRkPWBvg>`_
-+`<https://discord.com/invite/J7b7EscrAs>`_
- 
- **Mailing List** - The SaltStack community users mailing list is hosted by
- Google groups. Anyone can post to ask questions about SaltStack products and
-@@ -20,13 +13,12 @@ anyone can help answer. Join the conversation!
- `<https://groups.google.com/forum/#!forum/salt-users>`_
- 
- You may subscribe to the list without a Google account by emailing
--salt-users+subscribe@googlegroups.com and you may post to the list by emailing
--salt-users@googlegroups.com
-+``salt-users+subscribe@googlegroups.com`` and you may post to the list by emailing
-+``salt-users@googlegroups.com``
- 
- **Reporting Issues** - To report an issue with Salt, please follow the
- guidelines for filing bug reports:
+@@ -21,5 +21,4 @@ guidelines for filing bug reports:
  `<https://docs.saltproject.io/en/master/topics/development/reporting_bugs.html>`_
  
--**SaltStack Support** - If you need dedicated, prioritized support, please
--consider a SaltStack Support package that fits your needs:
--`<http://www.saltstack.com/support>`_
-+**Salt Project Support** - If you need dedicated, prioritized support, please
+ **Salt Project Support** - If you need dedicated, prioritized support, please
+-consider taking a look at the Enterprise product:
+-`VMware Salt <https://techdocs.broadcom.com/us/en/vmware-cis/other/vmware-salt/8-18.html>`__
 +consider contacting `SUSE <https://www.suse.com/contact/>`_ for premium support plans.
 -- 
-2.51.0
+2.56.1
 

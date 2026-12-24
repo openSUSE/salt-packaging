@@ -1,4 +1,4 @@
-From ff789d88541954e4fc1678dff728bc6a3ea7472e Mon Sep 17 00:00:00 2001
+From 65ddf36b0f4f1d93396060bf442e31038068eaa1 Mon Sep 17 00:00:00 2001
 From: Victor Zhestkov <vzhestkov@suse.com>
 Date: Fri, 30 Aug 2024 14:30:27 +0200
 Subject: [PATCH] Remove redundant run_func from
@@ -16,19 +16,14 @@ Subject: [PATCH] Remove redundant run_func from
 
 Co-authored-by: Daniel A. Wozniak <dwozniak@vmware.com>
 ---
- doc/topics/releases/3007.0.rst |  0
- salt/_logging/impl.py          | 15 ++++++---
- salt/master.py                 | 12 ++-----
- salt/minion.py                 | 10 ++----
- salt/utils/ctx.py              | 60 +++++++++++-----------------------
- 5 files changed, 34 insertions(+), 63 deletions(-)
- create mode 100644 doc/topics/releases/3007.0.rst
+ salt/_logging/impl.py | 15 ++++++----
+ salt/master.py        | 12 ++------
+ salt/minion.py        | 10 ++-----
+ salt/utils/ctx.py     | 65 +++++++++++++------------------------------
+ 4 files changed, 34 insertions(+), 68 deletions(-)
 
-diff --git a/doc/topics/releases/3007.0.rst b/doc/topics/releases/3007.0.rst
-new file mode 100644
-index 0000000000..e69de29bb2
 diff --git a/salt/_logging/impl.py b/salt/_logging/impl.py
-index 1d71cb8be8..4d1ebd2495 100644
+index c5eecb08c48..3a78869d79c 100644
 --- a/salt/_logging/impl.py
 +++ b/salt/_logging/impl.py
 @@ -26,6 +26,8 @@ GARBAGE = logging.GARBAGE = 1
@@ -48,9 +43,9 @@ index 1d71cb8be8..4d1ebd2495 100644
  from salt.utils.immutabletypes import freeze, ImmutableDict  # isort:skip
  from salt.utils.textformat import TextFormat  # isort:skip
  
-@@ -242,10 +243,14 @@ class SaltLoggingClass(LOGGING_LOGGER_CLASS, metaclass=LoggingMixinMeta):
-         if extra is None:
-             extra = {}
+@@ -264,10 +265,14 @@ class SaltLoggingClass(LOGGING_LOGGER_CLASS, metaclass=LoggingMixinMeta):
+                 return
+             self.ONCECACHE.add(str(args))
  
 -        # pylint: disable=no-member
 -        current_jid = RequestContext.current.get("data", {}).get("jid", None)
@@ -68,18 +63,18 @@ index 1d71cb8be8..4d1ebd2495 100644
          if current_jid is not None:
              extra["jid"] = current_jid
 diff --git a/salt/master.py b/salt/master.py
-index d7182d10b5..49cfb68860 100644
+index 9bfc5998218..10f591fbeab 100644
 --- a/salt/master.py
 +++ b/salt/master.py
-@@ -38,6 +38,7 @@ import salt.state
+@@ -39,6 +39,7 @@ import salt.state
  import salt.utils.args
  import salt.utils.atomicfile
- import salt.utils.crypt
+ import salt.utils.cache
 +import salt.utils.ctx
  import salt.utils.event
  import salt.utils.files
  import salt.utils.gitfs
-@@ -58,10 +59,8 @@ import salt.wheel
+@@ -59,10 +60,8 @@ import salt.wheel
  from salt.cli.batch_async import BatchAsync, batch_async_required
  from salt.config import DEFAULT_INTERVAL
  from salt.defaults import DEFAULT_TARGET_DELIM
@@ -87,10 +82,10 @@ index d7182d10b5..49cfb68860 100644
  from salt.transport import TRANSPORTS
  from salt.utils.channel import iter_transport_opts
 -from salt.utils.ctx import RequestContext
- from salt.utils.debug import (
-     enable_sigusr1_handler,
-     enable_sigusr2_handler,
-@@ -1108,13 +1107,8 @@ class MWorker(salt.utils.process.SignalHandlingProcess):
+ from salt.utils.debug import enable_sigusr1_handler, enable_sigusr2_handler
+ from salt.utils.event import tagify
+ from salt.utils.zeromq import ZMQ_VERSION_INFO, zmq
+@@ -1164,13 +1163,8 @@ class MWorker(salt.utils.process.SignalHandlingProcess):
              start = time.time()
              self.stats[cmd]["runs"] += 1
  
@@ -107,18 +102,18 @@ index d7182d10b5..49cfb68860 100644
          if self.opts["master_stats"]:
              self._post_stats(start, cmd)
 diff --git a/salt/minion.py b/salt/minion.py
-index 2ccd0cd5a9..e21a017cfd 100644
+index 97a0ce171e7..f21b6cf67ca 100644
 --- a/salt/minion.py
 +++ b/salt/minion.py
-@@ -39,6 +39,7 @@ import salt.transport
+@@ -46,6 +46,7 @@ import salt.transport
  import salt.utils.args
+ import salt.utils.atomicfile
  import salt.utils.context
- import salt.utils.crypt
 +import salt.utils.ctx
  import salt.utils.data
  import salt.utils.dictdiffer
  import salt.utils.dictupdate
-@@ -70,7 +71,6 @@ from salt.exceptions import (
+@@ -80,7 +81,6 @@ from salt.exceptions import (
      SaltSystemExit,
  )
  from salt.template import SLS_ENCODING
@@ -126,7 +121,7 @@ index 2ccd0cd5a9..e21a017cfd 100644
  from salt.utils.debug import enable_sigusr1_handler
  from salt.utils.event import tagify
  from salt.utils.network import parse_host_port
-@@ -1805,18 +1805,12 @@ class Minion(MinionBase):
+@@ -2951,18 +2951,12 @@ class Minion(MinionBase):
                  uid = salt.utils.user.get_uid(user=opts.get("user", None))
                  minion_instance.proc_dir = get_proc_dir(opts["cachedir"], uid=uid)
  
@@ -147,10 +142,10 @@ index 2ccd0cd5a9..e21a017cfd 100644
          self, function_name, function_args, executors, opts, data
      ):
 diff --git a/salt/utils/ctx.py b/salt/utils/ctx.py
-index a9c0931bd8..2f4b5b4c9b 100644
+index 66a54aed8d4..72585e6af95 100644
 --- a/salt/utils/ctx.py
 +++ b/salt/utils/ctx.py
-@@ -1,49 +1,27 @@
+@@ -1,55 +1,28 @@
 -import threading
 +import contextlib
  
@@ -166,13 +161,13 @@ index a9c0931bd8..2f4b5b4c9b 100644
 -    Use a classmethod as a property
 -    http://stackoverflow.com/a/1383402/1258307
 -    """
+-
+-    def __get__(self, cls, owner):
+-        return self.fget.__get__(None, owner)()  # pylint: disable=no-member
 +DEFAULT_CTX_VAR = "request_ctxvar"
 +request_ctxvar = contextvars.ContextVar(DEFAULT_CTX_VAR)
  
--    def __get__(self, cls, owner):
--        return self.fget.__get__(None, owner)()  # pylint: disable=no-member
  
--
 -class RequestContext:
 +@contextlib.contextmanager
 +def request_context(data):
@@ -209,16 +204,22 @@ index a9c0931bd8..2f4b5b4c9b 100644
 -    def __enter__(self):
 -        self._prev_request = self.__class__.current
 -        self.__class__._state.current_request = self._current_request
--
+ 
 -    def __exit__(self, *exc):
 -        self.__class__._state.current_request = self._prev_request
 -        del self._prev_request
+-        if self.__class__._state.current_request == {}:
+-            # If we're back to an empty dict, explicitly clear to help GC
+-            try:
+-                del self.__class__._state.current_request
+-            except AttributeError:
+-                pass
 -        return False
++def get_request_context():
++    return request_ctxvar.get({})
  
 -    def __call__(self):
 -        return self
-+def get_request_context():
-+    return request_ctxvar.get({})
 -- 
-2.46.0
+2.56.1
 

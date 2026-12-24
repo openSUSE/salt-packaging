@@ -1,4 +1,4 @@
-From ef6da7d43fcf51a7d705422624c1e7a94b1297f2 Mon Sep 17 00:00:00 2001
+From 6324d0509b12f5f97f3b8278fa6a173e112e5aaa Mon Sep 17 00:00:00 2001
 From: Alexander Graul <agraul@suse.com>
 Date: Tue, 18 Jan 2022 16:36:57 +0100
 Subject: [PATCH] Use Adler32 algorithm to compute string checksums
@@ -24,29 +24,29 @@ Remove deprecated warning that breaks miniion execution when "server_id_use_crc"
  2 files changed, 48 insertions(+), 4 deletions(-)
 
 diff --git a/salt/config/__init__.py b/salt/config/__init__.py
-index 1632663474..43182f3f92 100644
+index d3d961ce079..00587ff2fff 100644
 --- a/salt/config/__init__.py
 +++ b/salt/config/__init__.py
-@@ -991,6 +991,9 @@ VALID_OPTS = immutabletypes.freeze(
+@@ -1028,6 +1028,9 @@ VALID_OPTS = immutabletypes.freeze(
          "maintenance_interval": int,
          # Fileserver process restart interval
          "fileserver_interval": int,
 +        # Use Adler32 hashing algorithm for server_id (default False until Sodium, "adler32" after)
 +        # Possible values are: False, adler32, crc32
 +        "server_id_use_crc": (bool, str),
-     }
- )
- 
-@@ -1296,6 +1299,7 @@ DEFAULT_MINION_OPTS = immutabletypes.freeze(
+         "request_channel_timeout": int,
+         "request_channel_tries": int,
+         # RSA encryption for minion
+@@ -1353,6 +1356,7 @@ DEFAULT_MINION_OPTS = immutabletypes.freeze(
          "global_state_conditions": None,
          "reactor_niceness": None,
          "fips_mode": False,
 +        "server_id_use_crc": False,
-     }
- )
- 
+         "features": {},
+         "encryption_algorithm": "OAEP-SHA1",
+         "signing_algorithm": "PKCS1v15-SHA1",
 diff --git a/salt/grains/core.py b/salt/grains/core.py
-index 1199ad274f..5c12556346 100644
+index f8edee1942a..ffb05bc63f1 100644
 --- a/salt/grains/core.py
 +++ b/salt/grains/core.py
 @@ -21,6 +21,7 @@ import subprocess
@@ -57,7 +57,7 @@ index 1199ad274f..5c12556346 100644
  from errno import EACCES, EPERM
  
  import salt.exceptions
-@@ -3382,6 +3383,36 @@ def _hw_data(osdata):
+@@ -3514,6 +3515,36 @@ def _hw_data(osdata):
      return grains
  
  
@@ -94,7 +94,7 @@ index 1199ad274f..5c12556346 100644
  def get_server_id():
      """
      Provides an integer based on the FQDN of a machine.
-@@ -3392,10 +3423,19 @@ def get_server_id():
+@@ -3524,10 +3555,19 @@ def get_server_id():
      #   server_id
  
      if salt.utils.platform.is_proxy():
@@ -119,6 +119,5 @@ index 1199ad274f..5c12556346 100644
  
  def get_master():
 -- 
-2.39.2
-
+2.56.1
 

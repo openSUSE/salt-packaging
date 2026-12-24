@@ -1,4 +1,4 @@
-From 8ae54e8a0e12193507f1936f363c3438b4a006ee Mon Sep 17 00:00:00 2001
+From d99b5dcad919c9086ff4dfc6777f7a53c61693cc Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Yeray=20Guti=C3=A9rrez=20Cedr=C3=A9s?=
  <yeray.gutierrez@suse.com>
 Date: Tue, 23 Jan 2024 15:33:28 +0000
@@ -20,57 +20,17 @@ Content-Transfer-Encoding: 8bit
 
 Co-authored-by: Pablo Suárez Hernández <psuarezhernandez@suse.com>
 ---
- changelog/65819.fixed.md                     |  1 +
- salt/fileserver/roots.py                     |  8 ++--
  salt/runners/fileserver.py                   |  6 +++
  tests/integration/runners/test_fileserver.py | 40 ++++++++++++++++++--
- tests/pytests/unit/fileserver/test_roots.py  |  2 +-
- 5 files changed, 47 insertions(+), 10 deletions(-)
- create mode 100644 changelog/65819.fixed.md
+ 2 files changed, 42 insertions(+), 4 deletions(-)
 
-diff --git a/changelog/65819.fixed.md b/changelog/65819.fixed.md
-new file mode 100644
-index 0000000000..432f5c791c
---- /dev/null
-+++ b/changelog/65819.fixed.md
-@@ -0,0 +1 @@
-+Prevent exceptions with fileserver.update when called via state
-diff --git a/salt/fileserver/roots.py b/salt/fileserver/roots.py
-index 4880cbab9b..a02b597c6f 100644
---- a/salt/fileserver/roots.py
-+++ b/salt/fileserver/roots.py
-@@ -193,9 +193,7 @@ def update():
-         os.makedirs(mtime_map_path_dir)
-     with salt.utils.files.fopen(mtime_map_path, "wb") as fp_:
-         for file_path, mtime in new_mtime_map.items():
--            fp_.write(
--                salt.utils.stringutils.to_bytes("{}:{}\n".format(file_path, mtime))
--            )
-+            fp_.write(salt.utils.stringutils.to_bytes(f"{file_path}:{mtime}\n"))
- 
-     if __opts__.get("fileserver_events", False):
-         # if there is a change, fire an event
-@@ -326,11 +324,11 @@ def _file_lists(load, form):
-             return []
-     list_cache = os.path.join(
-         list_cachedir,
--        "{}.p".format(salt.utils.files.safe_filename_leaf(actual_saltenv)),
-+        f"{salt.utils.files.safe_filename_leaf(actual_saltenv)}.p",
-     )
-     w_lock = os.path.join(
-         list_cachedir,
--        ".{}.w".format(salt.utils.files.safe_filename_leaf(actual_saltenv)),
-+        f".{salt.utils.files.safe_filename_leaf(actual_saltenv)}.w",
-     )
-     cache_match, refresh_cache, save_cache = salt.fileserver.check_file_list_cache(
-         __opts__, form, list_cache, w_lock
 diff --git a/salt/runners/fileserver.py b/salt/runners/fileserver.py
-index d75d7de0cf..1ed05b68ca 100644
+index db28e1bd500..a08c7e06497 100644
 --- a/salt/runners/fileserver.py
 +++ b/salt/runners/fileserver.py
-@@ -350,6 +350,12 @@ def update(backend=None, **kwargs):
-         salt-run fileserver.update backend=git remotes=myrepo,yourrepo
-     """
+@@ -357,6 +357,12 @@ def update(backend=None, **kwargs):
+     # arguments (see #66793).
+     kwargs = salt.utils.args.clean_kwargs(**kwargs)
      fileserver = salt.fileserver.Fileserver(__opts__)
 +
 +    # Remove possible '__pub_user' in kwargs as it is not expected
@@ -82,7 +42,7 @@ index d75d7de0cf..1ed05b68ca 100644
      return True
  
 diff --git a/tests/integration/runners/test_fileserver.py b/tests/integration/runners/test_fileserver.py
-index ae8ab766aa..62f0da0c4a 100644
+index ae8ab766aae..62f0da0c4ab 100644
 --- a/tests/integration/runners/test_fileserver.py
 +++ b/tests/integration/runners/test_fileserver.py
 @@ -202,15 +202,31 @@ class FileserverTest(ShellCase):
@@ -145,20 +105,6 @@ index ae8ab766aa..62f0da0c4a 100644
              mock_backend_func.assert_called_once_with(remotes="myrepo,yourrepo")
  
          # Unknown arguments are passed to backend
-diff --git a/tests/pytests/unit/fileserver/test_roots.py b/tests/pytests/unit/fileserver/test_roots.py
-index a8a80eea17..96bceb0fd3 100644
---- a/tests/pytests/unit/fileserver/test_roots.py
-+++ b/tests/pytests/unit/fileserver/test_roots.py
-@@ -236,7 +236,7 @@ def test_update_mtime_map():
-     # between Python releases.
-     lines_written = sorted(mtime_map_mock.write_calls())
-     expected = sorted(
--        salt.utils.stringutils.to_bytes("{key}:{val}\n".format(key=key, val=val))
-+        salt.utils.stringutils.to_bytes(f"{key}:{val}\n")
-         for key, val in new_mtime_map.items()
-     )
-     assert lines_written == expected, lines_written
 -- 
-2.43.0
-
+2.56.1
 

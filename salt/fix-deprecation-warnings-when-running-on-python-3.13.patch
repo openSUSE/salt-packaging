@@ -1,4 +1,4 @@
-From 67238b4dd6ab6f799b329d354893a021789c2380 Mon Sep 17 00:00:00 2001
+From bd0913b265df7b44111ff8d484280148cc17dc15 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Pablo=20Su=C3=A1rez=20Hern=C3=A1ndez?=
  <psuarezhernandez@suse.com>
 Date: Mon, 8 Jun 2026 11:39:24 +0100
@@ -23,9 +23,11 @@ Register warning filters for third-party datetime deprecation noise in salt.__in
 
 Co-authored-by: Daniel A. Wozniak <dan.woz@gmail.com>
 Co-authored-by: Zaz Brown <zazbrown@zazbrown.com>
+
+Fix broken pkg.info_installed after moving to salt.utils.timeutil
 ---
  salt/__init__.py                              | 13 ++++
- salt/beacons/status.py                        |  5 +-
+ salt/beacons/status.py                        |  4 +-
  salt/client/ssh/__init__.py                   | 25 +++----
  salt/client/ssh/ssh_py_shim.py                | 10 ++-
  salt/cloud/clouds/ec2.py                      |  5 +-
@@ -38,58 +40,52 @@ Co-authored-by: Zaz Brown <zazbrown@zazbrown.com>
  salt/grains/core.py                           |  5 +-
  salt/modules/aptpkg.py                        |  4 +-
  salt/modules/btrfs.py                         |  2 +-
- salt/modules/dpkg_lowpkg.py                   |  9 ++-
+ salt/modules/dpkg_lowpkg.py                   | 23 +++----
  salt/modules/inspectlib/fsdb.py               |  5 +-
  salt/modules/netbsd_sysctl.py                 |  2 +-
  salt/modules/pkgin.py                         |  2 +-
  salt/modules/purefa.py                        |  4 +-
  salt/modules/purefb.py                        |  4 +-
  salt/modules/rpm_lowpkg.py                    |  5 +-
- salt/modules/saltsupport.py                   |  4 +-
  salt/modules/state.py                         |  3 +-
  salt/modules/status.py                        |  5 +-
  salt/modules/system.py                        |  3 +-
  salt/modules/tls.py                           | 11 ++--
- salt/modules/vsphere.py                       |  5 +-
- salt/modules/win_timezone.py                  |  6 +-
+ salt/modules/vsphere.py                       |  4 +-
  salt/modules/x509.py                          |  5 +-
- salt/modules/x509_v2.py                       |  3 +-
  salt/renderers/stateconf.py                   |  2 +-
- salt/spm/pkgdb/sqlite3.py                     |  6 +-
+ salt/spm/pkgdb/sqlite3.py                     |  5 +-
  salt/spm/pkgfiles/local.py                    |  3 +-
  salt/state.py                                 | 25 +++----
  salt/states/archive.py                        |  5 +-
  salt/states/boto_dynamodb.py                  |  3 +-
  salt/states/boto_iot.py                       |  3 +-
  salt/states/github.py                         |  4 +-
- salt/states/x509_v2.py                        |  5 +-
- salt/utils/aws.py                             | 10 +--
+ salt/utils/aws.py                             | 14 ++--
  salt/utils/event.py                           |  5 +-
  salt/utils/jid.py                             |  3 +-
  salt/utils/tarfileutil.py                     | 61 +++++++++++++++++
  salt/utils/timeutil.py                        | 43 +++++++++++-
  salt/utils/versions.py                        |  2 +-
- salt/utils/x509.py                            |  9 +--
  setup.py                                      |  8 ++-
  .../pytests/functional/modules/test_system.py | 17 ++---
  .../pytests/unit/modules/state/test_state.py  |  2 +-
  tests/pytests/unit/states/file/test_tidied.py | 31 ++++++---
  tests/pytests/unit/test_fileserver.py         |  3 +-
  tests/pytests/unit/utils/test_tarfileutil.py  | 65 +++++++++++++++++++
- tests/unit/modules/test_saltsupport.py        | 12 ++--
  tests/unit/modules/test_x509.py               |  7 +-
- tools/changelog.py                            |  4 +-
- 55 files changed, 379 insertions(+), 140 deletions(-)
+ tools/changelog.py                            |  2 +-
+ 49 files changed, 364 insertions(+), 129 deletions(-)
  create mode 100644 salt/utils/tarfileutil.py
  create mode 100644 tests/pytests/unit/utils/test_tarfileutil.py
 
 diff --git a/salt/__init__.py b/salt/__init__.py
-index 1946561b53b..b0cae8816d2 100644
+index a877fd5ba31..70209de4007 100644
 --- a/salt/__init__.py
 +++ b/salt/__init__.py
-@@ -109,6 +109,19 @@ def __getdefaultlocale(envvars=("LC_ALL", "LC_CTYPE", "LANG", "LANGUAGE")):
-         localename = "C"
-     return locale._parse_localename(localename)
+@@ -179,6 +179,19 @@ warnings.filterwarnings(
+     category=DeprecationWarning,
+ )
  
 +# Filter deprecated datetime calls in third-party libraries (like dateutil)
 +# All core Salt code has been migrated to use salt.utils.timeutil wrappers.
@@ -106,17 +102,16 @@ index 1946561b53b..b0cae8816d2 100644
 +
  
  def __define_global_system_encoding_variable__():
-     import sys
+ 
 diff --git a/salt/beacons/status.py b/salt/beacons/status.py
-index e2c3177ea81..7cdf4e61fa8 100644
+index 53b5063f08a..0b4577a34f7 100644
 --- a/salt/beacons/status.py
 +++ b/salt/beacons/status.py
-@@ -87,11 +87,12 @@ markers for specific list items:
-     to check the minion log for errors after configuring this beacon.
+@@ -88,11 +88,11 @@ markers for specific list items:
  
  """
+ 
 -import datetime
-+
  import logging
  
  import salt.exceptions
@@ -125,7 +120,7 @@ index e2c3177ea81..7cdf4e61fa8 100644
  
  log = logging.getLogger(__name__)
  
-@@ -116,7 +117,7 @@ def beacon(config):
+@@ -117,7 +117,7 @@ def beacon(config):
      Return status for requested information
      """
      log.debug(config)
@@ -135,10 +130,10 @@ index e2c3177ea81..7cdf4e61fa8 100644
      if not config:
          config = [
 diff --git a/salt/client/ssh/__init__.py b/salt/client/ssh/__init__.py
-index 6025b76c3b6..2e1aebf9015 100644
+index 2de87d8564e..37bd41e226c 100644
 --- a/salt/client/ssh/__init__.py
 +++ b/salt/client/ssh/__init__.py
-@@ -47,6 +47,7 @@ import salt.utils.path
+@@ -46,6 +46,7 @@ import salt.utils.path
  import salt.utils.platform
  import salt.utils.stringutils
  import salt.utils.thin
@@ -146,7 +141,7 @@ index 6025b76c3b6..2e1aebf9015 100644
  import salt.utils.url
  import salt.utils.verify
  from salt._logging import LOG_LEVELS
-@@ -456,7 +457,7 @@ class SSH(MultiprocessingStateMixin):
+@@ -462,7 +463,7 @@ class SSH(MultiprocessingStateMixin):
                          '# Automatically added by "{s_user}" at {s_time}\n{hostname}:\n'
                          "    host: {hostname}\n    user: {user}\n    passwd: {passwd}\n".format(
                              s_user=getpass.getuser(),
@@ -155,7 +150,7 @@ index 6025b76c3b6..2e1aebf9015 100644
                              hostname=hostname if hostname else self.opts.get("tgt", ""),
                              user=user if user else self.opts.get("ssh_user", ""),
                              passwd=self.opts.get("ssh_passwd", ""),
-@@ -1635,9 +1636,9 @@ ARGS = {arguments}\n'''.format(
+@@ -1665,9 +1666,9 @@ ARGS = {arguments}\n'''.format(
                  saltwinshell.deploy_python(self)
                  stdout, stderr, retcode = self.shim_cmd(cmd_str)
                  while re.search(RSTR_RE, stdout):
@@ -167,7 +162,7 @@ index 6025b76c3b6..2e1aebf9015 100644
              elif error == "Undefined SHIM state":
                  self.deploy()
                  stdout, stderr, retcode = self.shim_cmd(cmd_str)
-@@ -1652,27 +1653,27 @@ ARGS = {arguments}\n'''.format(
+@@ -1682,27 +1683,27 @@ ARGS = {arguments}\n'''.format(
                          retcode,
                      )
                  while re.search(RSTR_RE, stdout):
@@ -177,7 +172,7 @@ index 6025b76c3b6..2e1aebf9015 100644
 -                    stderr = re.split(RSTR_RE, stderr, 1)[1].strip()
 +                    stderr = re.split(RSTR_RE, stderr, maxsplit=1)[1].strip()
              else:
-                 return "ERROR: {}".format(error), stderr, retcode
+                 return f"ERROR: {error}", stderr, retcode
  
          # FIXME: this discards output from ssh_shim if the shim succeeds.  It should
          # always save the shim output regardless of shim success or failure.
@@ -200,7 +195,7 @@ index 6025b76c3b6..2e1aebf9015 100644
              log.debug("SHIM retcode(%s) and command: %s", retcode, shim_command)
              if (
                  "deploy" == shim_command
-@@ -1703,12 +1704,12 @@ ARGS = {arguments}\n'''.format(
+@@ -1733,12 +1734,12 @@ ARGS = {arguments}\n'''.format(
                              retcode,
                          )
                  while re.search(RSTR_RE, stdout):
@@ -215,7 +210,7 @@ index 6025b76c3b6..2e1aebf9015 100644
              elif "ext_mods" == shim_command:
                  self.deploy_ext()
                  stdout, stderr, retcode = self.shim_cmd(cmd_str)
-@@ -1721,9 +1722,9 @@ ARGS = {arguments}\n'''.format(
+@@ -1751,9 +1752,9 @@ ARGS = {arguments}\n'''.format(
                          retcode,
                      )
                  while re.search(RSTR_RE, stdout):
@@ -228,14 +223,14 @@ index 6025b76c3b6..2e1aebf9015 100644
          return stdout, stderr, retcode
  
 diff --git a/salt/client/ssh/ssh_py_shim.py b/salt/client/ssh/ssh_py_shim.py
-index 95171f7aea2..5ef07ca29ff 100644
+index 98e196b3c91..a34a8123714 100644
 --- a/salt/client/ssh/ssh_py_shim.py
 +++ b/salt/client/ssh/ssh_py_shim.py
-@@ -170,7 +170,10 @@ def unpack_thin(thin_path):
+@@ -169,7 +169,10 @@ def unpack_thin(thin_path):
      """
      tfile = tarfile.TarFile.gzopen(thin_path)
      old_umask = os.umask(0o077)  # pylint: disable=blacklisted-function
--    tfile.extractall(path=OPTIONS.saltdir)
+-    tfile.extractall(path=OPTIONS.saltdir)  # nosec
 +    if sys.version_info >= (3, 12):
 +        tfile.extractall(path=OPTIONS.saltdir, filter="data")  # nosec B202
 +    else:
@@ -243,11 +238,11 @@ index 95171f7aea2..5ef07ca29ff 100644
      tfile.close()
      os.umask(old_umask)  # pylint: disable=blacklisted-function
      try:
-@@ -197,7 +200,10 @@ def unpack_ext(ext_path):
+@@ -196,7 +199,10 @@ def unpack_ext(ext_path):
      )
      tfile = tarfile.TarFile.gzopen(ext_path)
      old_umask = os.umask(0o077)  # pylint: disable=blacklisted-function
--    tfile.extractall(path=modcache)
+-    tfile.extractall(path=modcache)  # nosec
 +    if sys.version_info >= (3, 12):
 +        tfile.extractall(path=modcache, filter="data")  # nosec B202
 +    else:
@@ -256,7 +251,7 @@ index 95171f7aea2..5ef07ca29ff 100644
      os.umask(old_umask)  # pylint: disable=blacklisted-function
      os.unlink(ext_path)
 diff --git a/salt/cloud/clouds/ec2.py b/salt/cloud/clouds/ec2.py
-index 3c8ea286bce..5495b245e2a 100644
+index 47eb71af300..fcb99e4df5b 100644
 --- a/salt/cloud/clouds/ec2.py
 +++ b/salt/cloud/clouds/ec2.py
 @@ -104,6 +104,7 @@ import salt.utils.hashutils
@@ -276,7 +271,7 @@ index 3c8ea286bce..5495b245e2a 100644
  
          if not location:
              location = get_location()
-@@ -327,7 +328,7 @@ def query(
+@@ -325,7 +326,7 @@ def query(
          host = endpoint.strip()
  
          # Create a date for headers and the credential string
@@ -286,7 +281,7 @@ index 3c8ea286bce..5495b245e2a 100644
          datestamp = t.strftime("%Y%m%d")  # Date w/o time, used in credential scope
  
 diff --git a/salt/cloud/clouds/joyent.py b/salt/cloud/clouds/joyent.py
-index 58b853b3f00..78803b50e9e 100644
+index 403e2ffab92..96c0b2d1fed 100644
 --- a/salt/cloud/clouds/joyent.py
 +++ b/salt/cloud/clouds/joyent.py
 @@ -49,7 +49,6 @@ included:
@@ -305,7 +300,7 @@ index 58b853b3f00..78803b50e9e 100644
  import salt.utils.yaml
  from salt.exceptions import (
      SaltCloudExecutionFailure,
-@@ -1159,7 +1159,7 @@ def query(action=None, command=None, args=None, method="GET", location=None, dat
+@@ -1154,7 +1154,7 @@ def query(action=None, command=None, args=None, method="GET", location=None, dat
      if (not user) or (not ssh_keyfile) or (not ssh_keyname) or (not location):
          return None
  
@@ -393,10 +388,10 @@ index cda98eed869..0bf21ee61a6 100644
                           'yesterday')
  
 diff --git a/salt/ext/tornado/test/web_test.py b/salt/ext/tornado/test/web_test.py
-index 469dfc04286..b8968ab3a05 100644
+index 818338bb4d2..de5b67f725d 100644
 --- a/salt/ext/tornado/test/web_test.py
 +++ b/salt/ext/tornado/test/web_test.py
-@@ -29,6 +29,8 @@ import os
+@@ -28,6 +28,8 @@ import os
  import re
  import socket
  
@@ -405,7 +400,7 @@ index 469dfc04286..b8968ab3a05 100644
  if PY3:
      import urllib.parse as urllib_parse  # py3
  else:
-@@ -372,7 +374,7 @@ class CookieTest(WebTestCase):
+@@ -379,7 +381,7 @@ class CookieTest(WebTestCase):
          match = re.match("foo=bar; expires=(?P<expires>.+); Path=/", header)
          self.assertIsNotNone(match)
  
@@ -414,7 +409,7 @@ index 469dfc04286..b8968ab3a05 100644
          header_expires = datetime.datetime(
              *email.utils.parsedate(match.groupdict()["expires"])[:6])
          self.assertTrue(abs(timedelta_to_seconds(expires - header_expires)) < 10)
-@@ -1570,7 +1572,7 @@ class DateHeaderTest(SimpleHandlerTestCase):
+@@ -1577,7 +1579,7 @@ class DateHeaderTest(SimpleHandlerTestCase):
          response = self.fetch('/')
          header_date = datetime.datetime(
              *email.utils.parsedate(response.headers['Date'])[:6])
@@ -424,7 +419,7 @@ index 469dfc04286..b8968ab3a05 100644
  
  
 diff --git a/salt/ext/tornado/web.py b/salt/ext/tornado/web.py
-index ce381ea9113..b2e521374d3 100644
+index 85341344847..47ec91ff648 100644
 --- a/salt/ext/tornado/web.py
 +++ b/salt/ext/tornado/web.py
 @@ -80,6 +80,8 @@ import types
@@ -436,7 +431,7 @@ index ce381ea9113..b2e521374d3 100644
  import salt.ext.tornado
  from salt.ext.tornado.concurrent import Future
  from salt.ext.tornado import escape
-@@ -583,7 +585,7 @@ class RequestHandler(object):
+@@ -580,7 +582,7 @@ class RequestHandler(object):
          if domain:
              morsel["domain"] = domain
          if expires_days is not None and not expires:
@@ -445,7 +440,7 @@ index ce381ea9113..b2e521374d3 100644
                  days=expires_days)
          if expires:
              morsel["expires"] = httputil.format_timestamp(expires)
-@@ -610,7 +612,7 @@ class RequestHandler(object):
+@@ -605,7 +607,7 @@ class RequestHandler(object):
          was set (but there is no way to find out on the server side
          which values were used for a given cookie).
          """
@@ -454,7 +449,7 @@ index ce381ea9113..b2e521374d3 100644
          self.set_cookie(name, value="", path=path, expires=expires,
                          domain=domain)
  
-@@ -2504,7 +2506,7 @@ class StaticFileHandler(RequestHandler):
+@@ -2499,7 +2501,7 @@ class StaticFileHandler(RequestHandler):
          cache_time = self.get_cache_time(self.path, self.modified,
                                           content_type)
          if cache_time > 0:
@@ -464,7 +459,7 @@ index ce381ea9113..b2e521374d3 100644
              self.set_header("Cache-Control", "max-age=" + str(cache_time))
  
 diff --git a/salt/grains/core.py b/salt/grains/core.py
-index 7b61db10ee7..91ad041b7d7 100644
+index add892f28da..6bb6162ce64 100644
 --- a/salt/grains/core.py
 +++ b/salt/grains/core.py
 @@ -38,6 +38,7 @@ import salt.utils.network
@@ -474,13 +469,14 @@ index 7b61db10ee7..91ad041b7d7 100644
 +import salt.utils.timeutil
  import salt.utils.stringutils
  from salt.utils.network import _clear_interfaces, _get_interfaces
- from salt.utils.platform import linux_distribution as _linux_distribution
-@@ -2878,11 +2879,11 @@ def ip_fqdn():
+ from salt.utils.platform import get_machine_identifier as _get_machine_identifier
+@@ -2995,12 +2996,12 @@ def ip_fqdn():
+         if not ret["ipv" + ipv_num]:
              ret[key] = []
          else:
+-            start_time = datetime.datetime.utcnow()
++            start_time = salt.utils.timeutil.utcnow()
              try:
--                start_time = datetime.datetime.utcnow()
-+                start_time = salt.utils.timeutil.utcnow()
                  info = socket.getaddrinfo(_fqdn, None, socket_type)
                  ret[key] = list({item[4][0] for item in info})
              except (OSError, UnicodeError):
@@ -490,7 +486,7 @@ index 7b61db10ee7..91ad041b7d7 100644
                      log.warning(
                          'Unable to find IPv%s record for "%s" causing a %s '
 diff --git a/salt/modules/aptpkg.py b/salt/modules/aptpkg.py
-index 2775c321779..d14bf1eb610 100644
+index 8106e2a28c0..de1487d40f0 100644
 --- a/salt/modules/aptpkg.py
 +++ b/salt/modules/aptpkg.py
 @@ -9,7 +9,6 @@ Support for APT (Advanced Packaging Tool)
@@ -509,7 +505,7 @@ index 2775c321779..d14bf1eb610 100644
  import salt.utils.versions
  import salt.utils.yaml
  from salt.exceptions import (
-@@ -3278,7 +3278,7 @@ def list_downloaded(root=None, **kwargs):
+@@ -3361,7 +3361,7 @@ def list_downloaded(root=None, **kwargs):
                  "path": package_path,
                  "size": os.path.getsize(package_path),
                  "creation_date_time_t": pkg_timestamp,
@@ -519,10 +515,10 @@ index 2775c321779..d14bf1eb610 100644
                  ).isoformat(),
              }
 diff --git a/salt/modules/btrfs.py b/salt/modules/btrfs.py
-index 4b02eb21afa..1b05f00608e 100644
+index e2e7328a9bf..5d8bb139eee 100644
 --- a/salt/modules/btrfs.py
 +++ b/salt/modules/btrfs.py
-@@ -680,7 +680,7 @@ def _parse_proplist(data):
+@@ -667,7 +667,7 @@ def _parse_proplist(data):
      """
      out = {}
      for line in data.split("\n"):
@@ -532,7 +528,7 @@ index 4b02eb21afa..1b05f00608e 100644
              out[line[0]] = line[1]
  
 diff --git a/salt/modules/dpkg_lowpkg.py b/salt/modules/dpkg_lowpkg.py
-index 78990492cf0..307172b9a77 100644
+index d847f6a4fce..c4791b1a390 100644
 --- a/salt/modules/dpkg_lowpkg.py
 +++ b/salt/modules/dpkg_lowpkg.py
 @@ -2,7 +2,6 @@
@@ -551,7 +547,35 @@ index 78990492cf0..307172b9a77 100644
  from salt.exceptions import CommandExecutionError, SaltInvocationError
  
  log = logging.getLogger(__name__)
-@@ -388,10 +388,9 @@ def _get_pkg_install_time(pkg, arch):
+@@ -246,10 +246,9 @@ def _get_pkg_build_time(name):
+     if os.path.exists(changelog_dir):
+         for fname in os.listdir(changelog_dir):
+             try:
+-                iso_time_t = int(os.path.getmtime(os.path.join(changelog_dir, fname)))
+-                iso_time = (
+-                    datetime.datetime.utcfromtimestamp(iso_time_t).isoformat() + "Z"
+-                )
++                iso_time = salt.utils.timeutil.utcfromtimestamp(
++                    int(os.path.getmtime(os.path.join(changelog_dir, fname)))
++                ).isoformat() + "Z"
+                 break
+             except OSError:
+                 pass
+@@ -261,10 +260,9 @@ def _get_pkg_build_time(name):
+         ).splitlines():
+             if "changelog" in pkg_f_path.lower() and os.path.exists(pkg_f_path):
+                 try:
+-                    iso_time_t = int(os.path.getmtime(pkg_f_path))
+-                    iso_time = (
+-                        datetime.datetime.utcfromtimestamp(iso_time_t).isoformat() + "Z"
+-                    )
++                    iso_time = salt.utils.timeutil.utcfromtimestamp(
++                        int(os.path.getmtime(pkg_f_path))
++                    ).isoformat() + "Z"
+                     break
+                 except OSError:
+                     pass
+@@ -403,10 +401,9 @@ def _get_pkg_install_time(pkg, arch):
          locations.append(os.path.join(loc_root, "{}.list".format(pkg)))
          for location in locations:
              try:
@@ -566,27 +590,26 @@ index 78990492cf0..307172b9a77 100644
              except OSError:
                  pass
 diff --git a/salt/modules/inspectlib/fsdb.py b/salt/modules/inspectlib/fsdb.py
-index b834b8f6783..aa876c02477 100644
+index fab43557900..bb295059b7f 100644
 --- a/salt/modules/inspectlib/fsdb.py
 +++ b/salt/modules/inspectlib/fsdb.py
-@@ -19,7 +19,6 @@
- 
- 
+@@ -17,13 +17,14 @@
+     :codeauthor: Bo Maryniuk <bo@suse.de>
+ """
  import csv
 -import datetime
  import gzip
  import os
  import re
-@@ -28,6 +27,8 @@ import sys
- 
- from salt.utils.odict import OrderedDict
+ import shutil
+ from collections import OrderedDict
  
 +import salt.utils.timeutil
 +
  
  class CsvDBEntity:
      """
-@@ -72,7 +73,7 @@ class CsvDB:
+@@ -68,7 +69,7 @@ class CsvDB:
  
          :return:
          """
@@ -596,20 +619,20 @@ index b834b8f6783..aa876c02477 100644
      def new(self):
          """
 diff --git a/salt/modules/netbsd_sysctl.py b/salt/modules/netbsd_sysctl.py
-index 648120b59b6..1e342404102 100644
+index dbae3de3b36..9e10e2e6097 100644
 --- a/salt/modules/netbsd_sysctl.py
 +++ b/salt/modules/netbsd_sysctl.py
 @@ -59,7 +59,7 @@ def show(config_file=False):
      comps = [""]
      for line in out.splitlines():
-         if any([line.startswith("{}.".format(root)) for root in roots]):
+         if any([line.startswith(f"{root}.") for root in roots]):
 -            comps = re.split("[=:]", line, 1)
 +            comps = re.split("[=:]", line, maxsplit=1)
              ret[comps[0]] = comps[1]
          elif comps[0]:
-             ret[comps[0]] += "{}\n".format(line)
+             ret[comps[0]] += f"{line}\n"
 diff --git a/salt/modules/pkgin.py b/salt/modules/pkgin.py
-index c27b6ed8fce..6ec41020751 100644
+index 3756f556198..353b026e1cd 100644
 --- a/salt/modules/pkgin.py
 +++ b/salt/modules/pkgin.py
 @@ -301,7 +301,7 @@ def list_pkgs(versions_as_list=False, **kwargs):
@@ -644,7 +667,7 @@ index 984384c8771..f011b2e4a23 100644
          suffix = suffix.replace(".", "")
      if _get_volume(name, array) is not None:
 diff --git a/salt/modules/purefb.py b/salt/modules/purefb.py
-index 787c77446b8..6183e6ce83f 100644
+index cf9cdb4e2e0..b9d5b16d548 100644
 --- a/salt/modules/purefb.py
 +++ b/salt/modules/purefb.py
 @@ -55,6 +55,8 @@ from datetime import datetime
@@ -666,7 +689,7 @@ index 787c77446b8..6183e6ce83f 100644
          suffix = suffix.replace(".", "")
      if _get_fs(name, blade) is not None:
 diff --git a/salt/modules/rpm_lowpkg.py b/salt/modules/rpm_lowpkg.py
-index b360ec8df3c..ee1a836ffba 100644
+index 8339fd8c9bf..b242b017a53 100644
 --- a/salt/modules/rpm_lowpkg.py
 +++ b/salt/modules/rpm_lowpkg.py
 @@ -2,7 +2,6 @@
@@ -677,15 +700,15 @@ index b360ec8df3c..ee1a836ffba 100644
  import logging
  import os
  import re
-@@ -12,6 +11,7 @@ import salt.utils.itertools
+@@ -12,6 +11,7 @@ import salt.utils.decorators.path
+ import salt.utils.itertools
  import salt.utils.path
  import salt.utils.pkg.rpm
- import salt.utils.versions
 +import salt.utils.timeutil
  from salt.exceptions import CommandExecutionError, SaltInvocationError
  from salt.utils.versions import LooseVersion
  
-@@ -649,7 +649,8 @@ def info(*packages, **kwargs):
+@@ -638,7 +638,8 @@ def info(*packages, **kwargs):
              if key in ["build_date", "install_date"]:
                  try:
                      pkg_data[key] = (
@@ -695,58 +718,29 @@ index b360ec8df3c..ee1a836ffba 100644
                      )
                  except ValueError:
                      log.warning('Could not convert "%s" into Unix time', value)
-diff --git a/salt/modules/saltsupport.py b/salt/modules/saltsupport.py
-index e800e3bf1f8..137cd5fc5ed 100644
---- a/salt/modules/saltsupport.py
-+++ b/salt/modules/saltsupport.py
-@@ -21,7 +21,6 @@ Module to run salt-support within Salt.
- # pylint: disable=W0231,W0221
- 
- 
--import datetime
- import logging
- import os
- import re
-@@ -38,6 +37,7 @@ import salt.utils.dictupdate
- import salt.utils.odict
- import salt.utils.path
- import salt.utils.stringutils
-+import salt.utils.timeutil
- from salt.cli.support.collector import SaltSupport, SupportDataCollector
- 
- __virtualname__ = "support"
-@@ -58,7 +58,7 @@ class LogCollector:
-             list.append(
-                 self,
-                 "{} - {}".format(
--                    datetime.datetime.utcnow().strftime("%T.%f")[:-3], obj
-+                    salt.utils.timeutil.utcnow().strftime("%T.%f")[:-3], obj
-                 ),
-             )
- 
 diff --git a/salt/modules/state.py b/salt/modules/state.py
-index 72baf47f488..a0bc0ac7f5b 100644
+index a2239a1391d..f58f307e122 100644
 --- a/salt/modules/state.py
 +++ b/salt/modules/state.py
-@@ -34,6 +34,7 @@ import salt.utils.msgpack
- import salt.utils.platform
+@@ -38,6 +38,7 @@ import salt.utils.platform
+ import salt.utils.process
  import salt.utils.state
  import salt.utils.stringutils
 +import salt.utils.tarfileutil
  import salt.utils.url
  import salt.utils.versions
  from salt.exceptions import CommandExecutionError, SaltInvocationError
-@@ -2344,7 +2345,7 @@ def pkg(pkg_path, pkg_sum, hash_type, test=None, **kwargs):
+@@ -2494,7 +2495,7 @@ def pkg(pkg_path, pkg_sum, hash_type, test=None, **kwargs):
              return {}
-         elif "..{}".format(os.sep) in salt.utils.stringutils.to_unicode(member.path):
+         elif f"..{os.sep}" in salt.utils.stringutils.to_unicode(member.path):
              return {}
--    s_pkg.extractall(root)
+-    s_pkg.extractall(root)  # nosec
 +    salt.utils.tarfileutil.extractall(s_pkg, root)  # nosec B202
      s_pkg.close()
      lowstate_json = os.path.join(root, "lowstate.json")
      with salt.utils.files.fopen(lowstate_json, "r") as fp_:
 diff --git a/salt/modules/status.py b/salt/modules/status.py
-index 8d6241a9dce..ae370b45e77 100644
+index 9a5ab0d8ad4..b61a52f5b2c 100644
 --- a/salt/modules/status.py
 +++ b/salt/modules/status.py
 @@ -22,6 +22,7 @@ import salt.utils.network
@@ -757,7 +751,7 @@ index 8d6241a9dce..ae370b45e77 100644
  from salt.exceptions import CommandExecutionError
  
  log = logging.getLogger(__file__)
-@@ -257,8 +258,8 @@ def uptime():
+@@ -255,8 +256,8 @@ def uptime():
          return __salt__["cmd.run"]("uptime")
  
      # Setup datetime and timedelta objects
@@ -769,10 +763,10 @@ index 8d6241a9dce..ae370b45e77 100644
  
      # Construct return information
 diff --git a/salt/modules/system.py b/salt/modules/system.py
-index 5d1be5f6fd2..28578b46a1e 100644
+index 3b002cfda87..0e015ce5f3d 100644
 --- a/salt/modules/system.py
 +++ b/salt/modules/system.py
-@@ -19,6 +19,7 @@ from datetime import datetime, timedelta, tzinfo
+@@ -20,6 +20,7 @@ from datetime import datetime, timedelta, tzinfo
  import salt.utils.files
  import salt.utils.path
  import salt.utils.platform
@@ -780,7 +774,7 @@ index 5d1be5f6fd2..28578b46a1e 100644
  from salt.exceptions import CommandExecutionError, SaltInvocationError
  from salt.utils.decorators import depends
  
-@@ -255,7 +256,7 @@ def _get_offset_time(utc_offset):
+@@ -258,7 +259,7 @@ def _get_offset_time(utc_offset):
      if utc_offset is not None:
          minutes = _offset_to_min(utc_offset)
          offset = timedelta(minutes=minutes)
@@ -790,10 +784,10 @@ index 5d1be5f6fd2..28578b46a1e 100644
      else:
          offset_time = datetime.now()
 diff --git a/salt/modules/tls.py b/salt/modules/tls.py
-index 4d7db87f933..c774715d6f4 100644
+index c1d6963a8cb..93dce8ec801 100644
 --- a/salt/modules/tls.py
 +++ b/salt/modules/tls.py
-@@ -111,6 +111,7 @@ from datetime import datetime
+@@ -111,6 +111,7 @@ from datetime import datetime, timedelta
  import salt.utils.data
  import salt.utils.files
  import salt.utils.stringutils
@@ -801,7 +795,7 @@ index 4d7db87f933..c774715d6f4 100644
  from salt.exceptions import CommandExecutionError
  from salt.utils.versions import Version
  
-@@ -363,7 +364,7 @@ def maybe_fix_ssl_version(ca_name, cacert_path=None, ca_filename=None):
+@@ -393,7 +394,7 @@ def maybe_fix_ssl_version(ca_name, cacert_path=None, ca_filename=None):
                  try:
                      days = (
                          datetime.strptime(cert.get_notAfter(), "%Y%m%d%H%M%SZ")
@@ -810,7 +804,7 @@ index 4d7db87f933..c774715d6f4 100644
                      ).days
                  except (ValueError, TypeError):
                      days = 365
-@@ -769,7 +770,7 @@ def create_ca(
+@@ -873,7 +874,7 @@ def create_ca(
                      err,
                  )
                  bck = "{}.unloadable.{}".format(
@@ -819,7 +813,7 @@ index 4d7db87f933..c774715d6f4 100644
                  )
                  log.info("Saving unloadable CA ssl key in %s", bck)
                  os.rename(ca_keyp, bck)
-@@ -827,7 +828,9 @@ def create_ca(
+@@ -931,7 +932,9 @@ def create_ca(
      keycontent = OpenSSL.crypto.dump_privatekey(OpenSSL.crypto.FILETYPE_PEM, key)
      write_key = True
      if os.path.exists(ca_keyp):
@@ -830,7 +824,7 @@ index 4d7db87f933..c774715d6f4 100644
          with salt.utils.files.fopen(ca_keyp) as fic:
              old_key = salt.utils.stringutils.to_unicode(fic.read()).strip()
              if old_key.strip() == keycontent.strip():
-@@ -1953,7 +1956,7 @@ def revoke_cert(
+@@ -2080,7 +2083,7 @@ def revoke_cert(
      )
      index_r_data = "R\t{}\t{}\t{}".format(
          expire_date,
@@ -840,19 +834,18 @@ index 4d7db87f933..c774715d6f4 100644
      )
  
 diff --git a/salt/modules/vsphere.py b/salt/modules/vsphere.py
-index 29aa68cf4da..51d45949954 100644
+index 4307d69dd59..f580f9a963f 100644
 --- a/salt/modules/vsphere.py
 +++ b/salt/modules/vsphere.py
-@@ -181,8 +181,6 @@ connection credentials are used instead of vCenter credentials, the ``host_names
+@@ -179,7 +179,6 @@ connection credentials are used instead of vCenter credentials, the ``host_names
                      6500
  """
  
--
 -import datetime
  import logging
  import sys
  from functools import wraps
-@@ -192,6 +190,7 @@ import salt.utils.dictupdate as dictupdate
+@@ -189,6 +188,7 @@ import salt.utils.dictupdate as dictupdate
  import salt.utils.http
  import salt.utils.path
  import salt.utils.pbm
@@ -860,7 +853,7 @@ index 29aa68cf4da..51d45949954 100644
  import salt.utils.vmware
  import salt.utils.vsan
  from salt.config.schemas.esxcluster import (
-@@ -3902,7 +3901,7 @@ def update_host_datetime(
+@@ -3873,7 +3873,7 @@ def update_host_datetime(
          host_ref = _get_host_ref(service_instance, host, host_name=host_name)
          date_time_manager = _get_date_time_mgr(host_ref)
          try:
@@ -869,51 +862,19 @@ index 29aa68cf4da..51d45949954 100644
          except vim.fault.HostConfigFault as err:
              msg = "'vsphere.update_date_time' failed for host {}: {}".format(
                  host_name, err
-diff --git a/salt/modules/win_timezone.py b/salt/modules/win_timezone.py
-index d8c3c82bb23..ed9c5fc53cc 100644
---- a/salt/modules/win_timezone.py
-+++ b/salt/modules/win_timezone.py
-@@ -2,8 +2,8 @@
- Module for managing timezone on Windows systems.
- """
- import logging
--from datetime import datetime
- 
-+import salt.utils.timeutil
- from salt.exceptions import CommandExecutionError
- 
- try:
-@@ -240,7 +240,7 @@ def get_offset():
-     """
-     # http://craigglennie.com/programming/python/2013/07/21/working-with-timezones-using-Python-and-pytz-localize-vs-normalize/
-     tz_object = pytz.timezone(get_zone())
--    utc_time = pytz.utc.localize(datetime.utcnow())
-+    utc_time = pytz.utc.localize(salt.utils.timeutil.utcnow())
-     loc_time = utc_time.astimezone(tz_object)
-     norm_time = tz_object.normalize(loc_time)
-     return norm_time.strftime("%z")
-@@ -260,7 +260,7 @@ def get_zonecode():
-         salt '*' timezone.get_zonecode
-     """
-     tz_object = pytz.timezone(get_zone())
--    loc_time = tz_object.localize(datetime.utcnow())
-+    loc_time = tz_object.localize(salt.utils.timeutil.utcnow())
-     return loc_time.tzname()
- 
- 
 diff --git a/salt/modules/x509.py b/salt/modules/x509.py
-index 373e3948563..b2b0e4dbfa6 100644
+index d4cac8b73b7..2d2c1f08bef 100644
 --- a/salt/modules/x509.py
 +++ b/salt/modules/x509.py
-@@ -36,6 +36,7 @@ import salt.utils.files
+@@ -37,6 +37,7 @@ import salt.utils.files
  import salt.utils.path
  import salt.utils.platform
  import salt.utils.stringutils
 +import salt.utils.timeutil
  import salt.utils.versions
  from salt.state import STATE_INTERNAL_KEYWORDS as _STATE_INTERNAL_KEYWORDS
- from salt.utils.odict import OrderedDict
-@@ -1999,7 +2000,7 @@ def expired(certificate):
+ 
+@@ -1998,7 +1999,7 @@ def expired(certificate):
              ret["path"] = certificate
              cert = _get_certificate_obj(certificate)
  
@@ -922,7 +883,7 @@ index 373e3948563..b2b0e4dbfa6 100644
              _expiration_date = cert.get_not_after().get_datetime()
  
              ret["cn"] = _parse_subject(cert.get_subject())["CN"]
-@@ -2045,7 +2046,7 @@ def will_expire(certificate, days):
+@@ -2044,7 +2045,7 @@ def will_expire(certificate, days):
  
              cert = _get_certificate_obj(certificate)
  
@@ -931,32 +892,11 @@ index 373e3948563..b2b0e4dbfa6 100644
              _expiration_date = cert.get_not_after().get_datetime()
  
              ret["cn"] = _parse_subject(cert.get_subject())["CN"]
-diff --git a/salt/modules/x509_v2.py b/salt/modules/x509_v2.py
-index b46d4cf57d7..4c9db42f636 100644
---- a/salt/modules/x509_v2.py
-+++ b/salt/modules/x509_v2.py
-@@ -154,6 +154,7 @@ except ImportError:
- import salt.utils.dictupdate
- import salt.utils.files
- import salt.utils.stringutils
-+import salt.utils.timeutil
- from salt.exceptions import CommandExecutionError, SaltInvocationError
- from salt.utils.odict import OrderedDict
- 
-@@ -1348,7 +1349,7 @@ def expires(certificate, days=0):
-     """
-     cert = x509util.load_cert(certificate)
-     # dates are encoded in UTC/GMT, they are returned as a naive datetime object
--    return cert.not_valid_after <= datetime.datetime.utcnow() + datetime.timedelta(
-+    return cert.not_valid_after <= salt.utils.timeutil.utcnow() + datetime.timedelta(
-         days=days
-     )
- 
 diff --git a/salt/renderers/stateconf.py b/salt/renderers/stateconf.py
-index 3b0348633af..a71a8f43f47 100644
+index cad4dd387a5..402cbbc4374 100644
 --- a/salt/renderers/stateconf.py
 +++ b/salt/renderers/stateconf.py
-@@ -185,7 +185,7 @@ def render(input, saltenv="base", sls="", argline="", **kws):
+@@ -186,7 +186,7 @@ def render(input, saltenv="base", sls="", argline="", **kws):
          # backslash. A backslash preceded dot will be replaced with just dot.
          args = [
              arg.strip().replace("\\.", ".")
@@ -966,14 +906,13 @@ index 3b0348633af..a71a8f43f47 100644
          try:
              name, rd_argline = (args[0] + " ").split(" ", 1)
 diff --git a/salt/spm/pkgdb/sqlite3.py b/salt/spm/pkgdb/sqlite3.py
-index 48a23e0109a..71dd3090ef5 100644
+index c6c0fb1384f..83a127cbf1b 100644
 --- a/salt/spm/pkgdb/sqlite3.py
 +++ b/salt/spm/pkgdb/sqlite3.py
-@@ -4,13 +4,13 @@ This module allows SPM to use sqlite3 as the backend for SPM's package database.
+@@ -4,12 +4,13 @@ This module allows SPM to use sqlite3 as the backend for SPM's package database.
  .. versionadded:: 2015.8.0
  """
  
--
 -import datetime
  import logging
  import os
@@ -985,7 +924,7 @@ index 48a23e0109a..71dd3090ef5 100644
  # Get logging started
  log = logging.getLogger(__name__)
  
-@@ -167,7 +167,7 @@ def register_pkg(name, formula_def, conn=None):
+@@ -166,7 +167,7 @@ def register_pkg(name, formula_def, conn=None):
              name,
              formula_def["version"],
              formula_def["release"],
@@ -995,10 +934,10 @@ index 48a23e0109a..71dd3090ef5 100644
              formula_def.get("os_family", None),
              formula_def.get("dependencies", None),
 diff --git a/salt/spm/pkgfiles/local.py b/salt/spm/pkgfiles/local.py
-index b75a1457448..9a25366ec98 100644
+index 2b826a5d393..403ce07274f 100644
 --- a/salt/spm/pkgfiles/local.py
 +++ b/salt/spm/pkgfiles/local.py
-@@ -12,6 +12,7 @@ import os.path
+@@ -11,6 +11,7 @@ import os.path
  import salt.syspaths
  import salt.utils.files
  import salt.utils.stringutils
@@ -1006,7 +945,7 @@ index b75a1457448..9a25366ec98 100644
  
  # Get logging started
  log = logging.getLogger(__name__)
-@@ -162,7 +163,7 @@ def install_file(package, formula_tar, member, formula_def, conn=None):
+@@ -161,7 +162,7 @@ def install_file(package, formula_tar, member, formula_def, conn=None):
          member.path = "/".join(comps[1:])
  
      log.debug("Installing package file %s to %s", member.name, out_path)
@@ -1016,10 +955,10 @@ index b75a1457448..9a25366ec98 100644
      return out_path
  
 diff --git a/salt/state.py b/salt/state.py
-index a559622b701..cf28f331d1a 100644
+index 67f8438bd18..bcfadca9f6e 100644
 --- a/salt/state.py
 +++ b/salt/state.py
-@@ -46,6 +46,7 @@ import salt.utils.immutabletypes as immutabletypes
+@@ -54,6 +54,7 @@ import salt.utils.jid
  import salt.utils.msgpack
  import salt.utils.platform
  import salt.utils.process
@@ -1027,7 +966,7 @@ index a559622b701..cf28f331d1a 100644
  import salt.utils.url
  
  # Explicit late import to avoid circular import. DO NOT MOVE THIS.
-@@ -175,11 +176,11 @@ def _calculate_fake_duration():
+@@ -176,11 +177,11 @@ def _calculate_fake_duration():
      Generate a NULL duration for when states do not run
      but we want the results to be consistent.
      """
@@ -1042,8 +981,8 @@ index a559622b701..cf28f331d1a 100644
      start_time = local_start_time.time().isoformat()
      delta = utc_finish_time - utc_start_time
      # duration in milliseconds.microseconds
-@@ -2116,7 +2117,7 @@ class State:
-             instance = cls(**init_kwargs)
+@@ -2233,7 +2234,7 @@ class State:
+             instance.states.inject_globals = inject_globals
          # we need to re-record start/end duration here because it is impossible to
          # correctly calculate further down the chain
 -        utc_start_time = datetime.datetime.utcnow()
@@ -1051,8 +990,8 @@ index a559622b701..cf28f331d1a 100644
  
          instance.format_slots(cdata)
          tag = _gen_tag(low)
-@@ -2136,8 +2137,8 @@ class State:
-                 "comment": "An exception occurred in this state: {}".format(trb),
+@@ -2253,8 +2254,8 @@ class State:
+                 "comment": f"An exception occurred in this state: {trb}",
              }
  
 -        utc_finish_time = datetime.datetime.utcnow()
@@ -1062,7 +1001,7 @@ index a559622b701..cf28f331d1a 100644
          local_finish_time = utc_finish_time - timezone_delta
          local_start_time = utc_start_time - timezone_delta
          ret["start_time"] = local_start_time.time().isoformat()
-@@ -2171,8 +2172,8 @@ class State:
+@@ -2286,8 +2287,8 @@ class State:
                          *cdata["args"], **cdata["kwargs"]
                      )
  
@@ -1073,7 +1012,7 @@ index a559622b701..cf28f331d1a 100644
                      delta = utc_finish_time - utc_start_time
                      duration = (delta.seconds * 1000000 + delta.microseconds) / 1000.0
                      retry_ret["duration"] = duration
-@@ -2259,9 +2260,9 @@ class State:
+@@ -2478,9 +2479,9 @@ class State:
          Call a state directly with the low data structure, verify data
          before processing.
          """
@@ -1085,7 +1024,7 @@ index a559622b701..cf28f331d1a 100644
          )
          log.info(
              "Running state [%s] at time %s",
-@@ -2461,8 +2462,8 @@ class State:
+@@ -2670,8 +2671,8 @@ class State:
          self.__run_num += 1
          format_log(ret)
          self.check_refresh(low, ret)
@@ -1097,7 +1036,7 @@ index a559622b701..cf28f331d1a 100644
          local_start_time = utc_start_time - timezone_delta
          ret["start_time"] = local_start_time.time().isoformat()
 diff --git a/salt/states/archive.py b/salt/states/archive.py
-index f3405b6ea0a..ce61d857722 100644
+index 000737871ef..d0942f525bc 100644
 --- a/salt/states/archive.py
 +++ b/salt/states/archive.py
 @@ -20,6 +20,7 @@ import salt.utils.files
@@ -1108,11 +1047,11 @@ index f3405b6ea0a..ce61d857722 100644
  import salt.utils.url
  from salt.exceptions import CommandExecutionError, CommandNotFoundError
  
-@@ -1423,7 +1424,9 @@ def extracted(
+@@ -1421,7 +1422,9 @@ def extracted(
                  if options is None:
                      try:
                          with closing(tarfile.open(cached, "r")) as tar:
--                            tar.extractall(salt.utils.stringutils.to_str(name))
+-                            tar.extractall(salt.utils.stringutils.to_str(name))  # nosec
 +                            salt.utils.tarfileutil.extractall(  # nosec B202
 +                                tar, salt.utils.stringutils.to_str(name)
 +                            )
@@ -1120,7 +1059,7 @@ index f3405b6ea0a..ce61d857722 100644
                              if trim_output:
                                  files = files[:trim_output]
 diff --git a/salt/states/boto_dynamodb.py b/salt/states/boto_dynamodb.py
-index 8e563ba0574..ee66fb4d17f 100644
+index 505f0f11a63..4a599ad9172 100644
 --- a/salt/states/boto_dynamodb.py
 +++ b/salt/states/boto_dynamodb.py
 @@ -161,6 +161,7 @@ import math
@@ -1131,7 +1070,7 @@ index 8e563ba0574..ee66fb4d17f 100644
  
  logging.basicConfig(
      level=logging.INFO,
-@@ -830,7 +831,7 @@ def _next_datetime_with_utc_hour(table_name, utc_hour):
+@@ -828,7 +829,7 @@ def _next_datetime_with_utc_hour(table_name, utc_hour):
          second=_get_deterministic_value_for_table_name(table_name, 60),
      )
  
@@ -1141,7 +1080,7 @@ index 8e563ba0574..ee66fb4d17f 100644
          start_date_time += one_day
  
 diff --git a/salt/states/boto_iot.py b/salt/states/boto_iot.py
-index e14d1541949..12f4287f40a 100644
+index bea8f9481f5..85d99091663 100644
 --- a/salt/states/boto_iot.py
 +++ b/salt/states/boto_iot.py
 @@ -77,6 +77,7 @@ import time
@@ -1162,7 +1101,7 @@ index e14d1541949..12f4287f40a 100644
                  _delete_wait_timer = 0
              else:
 diff --git a/salt/states/github.py b/salt/states/github.py
-index f93e6e8799d..5bac42f7625 100644
+index e632cf679a5..0cacd12ef46 100644
 --- a/salt/states/github.py
 +++ b/salt/states/github.py
 @@ -20,6 +20,8 @@ import time
@@ -1174,7 +1113,7 @@ index f93e6e8799d..5bac42f7625 100644
  log = logging.getLogger(__name__)
  
  
-@@ -335,7 +337,7 @@ def team_present(
+@@ -333,7 +335,7 @@ def team_present(
  
      manage_members = members is not None
  
@@ -1183,62 +1122,38 @@ index f93e6e8799d..5bac42f7625 100644
          seconds=no_mfa_grace_seconds
      )
      members_no_mfa = __salt__["github.list_members_without_mfa"](profile=profile)
-diff --git a/salt/states/x509_v2.py b/salt/states/x509_v2.py
-index 35790fff24a..c045ad465b2 100644
---- a/salt/states/x509_v2.py
-+++ b/salt/states/x509_v2.py
-@@ -187,6 +187,7 @@ import logging
- import os.path
- 
- import salt.utils.files
-+import salt.utils.timeutil
- from salt.exceptions import CommandExecutionError, SaltInvocationError
- from salt.features import features
- from salt.state import STATE_INTERNAL_KEYWORDS as _STATE_INTERNAL_KEYWORDS
-@@ -490,7 +491,7 @@ def certificate_managed(
- 
-                 if (
-                     current.not_valid_after
--                    < datetime.datetime.utcnow()
-+                    < salt.utils.timeutil.utcnow()
-                     + datetime.timedelta(days=days_remaining)
-                 ):
-                     changes["expiration"] = True
-@@ -898,7 +899,7 @@ def crl_managed(
-                     changes["encoding"] = encoding
-                 if days_remaining and (
-                     current.next_update
--                    < datetime.datetime.utcnow()
-+                    < salt.utils.timeutil.utcnow()
-                     + datetime.timedelta(days=days_remaining)
-                 ):
-                     changes["expiration"] = True
 diff --git a/salt/utils/aws.py b/salt/utils/aws.py
-index 3ee8734caba..700d564de0a 100644
+index 615aee19040..0554dc8da89 100644
 --- a/salt/utils/aws.py
 +++ b/salt/utils/aws.py
-@@ -14,10 +14,10 @@ import logging
- import random
- import re
+@@ -18,12 +18,12 @@ import re
  import time
+ import urllib.parse
+ import xml.etree.ElementTree as ET
 -from datetime import datetime
+ 
+ import requests
  
  import salt.config
  import salt.utils.hashutils
 +import salt.utils.timeutil
  import salt.utils.xmlutil as xml
  
- try:
-@@ -145,7 +145,7 @@ def creds(provider):
+ log = logging.getLogger(__name__)
+@@ -121,9 +121,9 @@ def creds(provider):
+     ## if needed
      if provider["id"] == IROLE_CODE or provider["key"] == IROLE_CODE:
          # Check to see if we have cache credentials that are still good
-         if __Expiration__ != "":
--            timenow = datetime.utcnow()
-+            timenow = salt.utils.timeutil.utcnow()
-             timestamp = timenow.strftime("%Y-%m-%dT%H:%M:%SZ")
-             if timestamp < __Expiration__:
-                 # Current timestamp less than expiration fo cached credentials
-@@ -191,7 +191,7 @@ def sig2(method, endpoint, params, provider, aws_api_version):
+-        if not __Expiration__ or __Expiration__ < datetime.utcnow().strftime(
+-            "%Y-%m-%dT%H:%M:%SZ"
+-        ):
++        timenow = salt.utils.timeutil.utcnow()
++        timestamp = timenow.strftime("%Y-%m-%dT%H:%M:%SZ")
++        if not __Expiration__ or __Expiration__ < timestamp:
+             # We don't have any cached credentials, or they are expired, get them
+             try:
+                 result = get_metadata("meta-data/iam/security-credentials/")
+@@ -164,7 +164,7 @@ def sig2(method, endpoint, params, provider, aws_api_version):
  
      http://docs.aws.amazon.com/general/latest/gr/signature-version-2.html
      """
@@ -1247,16 +1162,16 @@ index 3ee8734caba..700d564de0a 100644
      timestamp = timenow.strftime("%Y-%m-%dT%H:%M:%SZ")
  
      # Retrieve access credentials from meta-data, or use provided
-@@ -228,7 +228,7 @@ def assumed_creds(prov_dict, role_arn, location=None):
+@@ -201,7 +201,7 @@ def assumed_creds(prov_dict, role_arn, location=None):
      valid_session_name_re = re.compile("[^a-z0-9A-Z+=,.@-]")
  
      # current time in epoch seconds
 -    now = time.mktime(datetime.utcnow().timetuple())
 +    now = time.mktime(salt.utils.timeutil.utcnow().timetuple())
  
-     for key, creds in __AssumeCache__.items():
+     for key, creds in copy.deepcopy(__AssumeCache__).items():
          if (creds["Expiration"] - now) <= 120:
-@@ -301,7 +301,7 @@ def sig4(
+@@ -281,7 +281,7 @@ def sig4(
      http://docs.aws.amazon.com/general/latest/gr/sigv4-signed-request-examples.html
      http://docs.aws.amazon.com/general/latest/gr/sigv4-create-canonical-request.html
      """
@@ -1266,18 +1181,18 @@ index 3ee8734caba..700d564de0a 100644
      # Retrieve access credentials from meta-data, or use provided
      if role_arn is None:
 diff --git a/salt/utils/event.py b/salt/utils/event.py
-index 964dc5caa85..20fa5702f7a 100644
+index 9264ca24398..3c1d5229327 100644
 --- a/salt/utils/event.py
 +++ b/salt/utils/event.py
-@@ -74,6 +74,7 @@ import salt.utils.files
+@@ -76,6 +76,7 @@ import salt.utils.files
  import salt.utils.platform
  import salt.utils.process
  import salt.utils.stringutils
 +import salt.utils.timeutil
  import salt.utils.zeromq
+ from salt.exceptions import SaltInvocationError
  from salt.exceptions import SaltDeserializationError
- 
-@@ -767,7 +768,7 @@ class SaltEvent:
+@@ -813,7 +814,7 @@ class SaltEvent:
              if not self.connect_pull(timeout=timeout_s):
                  return False
  
@@ -1286,17 +1201,17 @@ index 964dc5caa85..20fa5702f7a 100644
  
          tagend = TAGEND
          # Since the pack / unpack logic here is for local events only,
-@@ -819,7 +820,7 @@ class SaltEvent:
+@@ -865,7 +866,7 @@ class SaltEvent:
              if not self.connect_pull(timeout=timeout_s):
                  return False
  
 -        data["_stamp"] = datetime.datetime.utcnow().isoformat()
 +        data["_stamp"] = salt.utils.timeutil.utcnow().isoformat()
- 
-         tagend = TAGEND
-         # Since the pack / unpack logic here is for local events only,
+         if not self.opts.get("ipc_write_token") and self.opts.get("ipc_mode") == "tcp":
+             token_path = os.path.join(self.opts.get("sock_dir", ""), "ipc_write_token")
+             if os.path.isfile(token_path):
 diff --git a/salt/utils/jid.py b/salt/utils/jid.py
-index c3dbf8a078a..b6f274e95a5 100644
+index d4b37073866..4def8485e80 100644
 --- a/salt/utils/jid.py
 +++ b/salt/utils/jid.py
 @@ -8,6 +8,7 @@ import os
@@ -1452,10 +1367,10 @@ index 1da17906db4..b34d7199b4b 100644
          return time.mktime(time_at.timetuple())
      elif time_at:
 diff --git a/salt/utils/versions.py b/salt/utils/versions.py
-index 2f11766b223..2426f47b6b4 100644
+index 598e0b5fc64..905570e238d 100644
 --- a/salt/utils/versions.py
 +++ b/salt/utils/versions.py
-@@ -236,7 +236,7 @@ def warn_until_date(
+@@ -243,7 +243,7 @@ def warn_until_date(
          # Attribute the warning to the calling function, not to warn_until_date()
          stacklevel = 2
  
@@ -1463,57 +1378,13 @@ index 2f11766b223..2426f47b6b4 100644
 +    today = _current_date or datetime.datetime.now(datetime.timezone.utc).date()
      if today >= date:
          caller = inspect.getframeinfo(sys._getframe(stacklevel - 1))
-         raise RuntimeError(
-diff --git a/salt/utils/x509.py b/salt/utils/x509.py
-index f9fdca64d9f..651b0bf91d2 100644
---- a/salt/utils/x509.py
-+++ b/salt/utils/x509.py
-@@ -19,6 +19,7 @@ from cryptography.x509.oid import SubjectInformationAccessOID
- import salt.utils.files
- import salt.utils.immutabletypes as immutabletypes
- import salt.utils.stringutils
-+import salt.utils.timeutil
- import salt.utils.versions
- from salt.exceptions import CommandExecutionError, SaltInvocationError
- from salt.utils.odict import OrderedDict
-@@ -315,12 +316,12 @@ def build_crt(
-     not_before = (
-         datetime.datetime.strptime(not_before, TIME_FMT)
-         if not_before
--        else datetime.datetime.utcnow()
-+        else salt.utils.timeutil.utcnow()
-     )
-     not_after = (
-         datetime.datetime.strptime(not_after, TIME_FMT)
-         if not_after
--        else datetime.datetime.utcnow() + datetime.timedelta(days=days_valid)
-+        else salt.utils.timeutil.utcnow() + datetime.timedelta(days=days_valid)
-     )
-     builder = builder.not_valid_before(not_before).not_valid_after(not_after)
- 
-@@ -440,14 +441,14 @@ def build_crl(
-             raise SaltInvocationError("Need serial_number or certificate")
-         serial_number = _get_serial_number(serial_number)
-         if not_after and not include_expired:
--            if datetime.datetime.utcnow() > not_after:
-+            if salt.utils.timeutil.utcnow() > not_after:
-                 continue
-         if "revocation_date" in rev:
-             revocation_date = datetime.datetime.strptime(
-                 rev["revocation_date"], TIME_FMT
-             )
-         else:
--            revocation_date = datetime.datetime.utcnow()
-+            revocation_date = salt.utils.timeutil.utcnow()
- 
-         revoked_cert = cx509.RevokedCertificateBuilder(
-             serial_number=serial_number, revocation_date=revocation_date
+         deprecated_message = (
 diff --git a/setup.py b/setup.py
-index cf7e54f9307..c226dd0ac3c 100755
+index 4b8e31969ec..5d17492dbf0 100755
 --- a/setup.py
 +++ b/setup.py
-@@ -11,7 +11,7 @@ import glob
- import os
+@@ -11,7 +11,7 @@ import os
+ import subprocess
  import sys
  import warnings
 -from datetime import datetime
@@ -1521,7 +1392,7 @@ index cf7e54f9307..c226dd0ac3c 100755
  
  # pylint: disable=no-name-in-module
  from distutils import log
-@@ -52,9 +52,11 @@ except ImportError:
+@@ -57,9 +57,11 @@ except ImportError:
      HAS_ZMQ = False
  
  try:
@@ -1536,7 +1407,7 @@ index cf7e54f9307..c226dd0ac3c 100755
  # Change to salt source's directory prior to running any command
  try:
 diff --git a/tests/pytests/functional/modules/test_system.py b/tests/pytests/functional/modules/test_system.py
-index 367fa5d6aa9..06a6f1bd556 100644
+index 8e8c1287c3e..e232893b0f9 100644
 --- a/tests/pytests/functional/modules/test_system.py
 +++ b/tests/pytests/functional/modules/test_system.py
 @@ -10,6 +10,7 @@ import time
@@ -1547,16 +1418,16 @@ index 367fa5d6aa9..06a6f1bd556 100644
  from salt.exceptions import CommandExecutionError
  
  INSIDE_CONTAINER = os.getenv("HOSTNAME", "") == "salt-test-container"
-@@ -55,7 +56,7 @@ def fmt_str():
- 
+@@ -85,7 +86,7 @@ def fmt_str():
  @pytest.fixture(scope="function")
  def setup_teardown_vars(file, service, system):
+     _systemd_timesyncd_available_ = None
 -    _orig_time = datetime.datetime.utcnow()
 +    _orig_time = salt.utils.timeutil.utcnow()
  
      if os.path.isfile("/etc/machine-info"):
          with salt.utils.files.fopen("/etc/machine-info", "r") as mach_info:
-@@ -203,7 +204,7 @@ def test_get_system_date_time_utc(setup_teardown_vars, system, fmt_str):
+@@ -238,7 +239,7 @@ def test_get_system_date_time_utc(setup_teardown_vars, system, fmt_str):
      """
      Test we are able to get the correct time with utc
      """
@@ -1564,8 +1435,8 @@ index 367fa5d6aa9..06a6f1bd556 100644
 +    t1 = salt.utils.timeutil.utcnow()
      res = system.get_system_date_time("+0000")
      t2 = datetime.datetime.strptime(res, fmt_str)
-     msg = "Difference in times is too large. Now: {} Fake: {}".format(t1, t2)
-@@ -239,10 +240,10 @@ def test_set_system_date_time_utc(setup_teardown_vars, system, hwclock_has_compa
+     msg = f"Difference in times is too large. Now: {t1} Fake: {t2}"
+@@ -274,10 +275,10 @@ def test_set_system_date_time_utc(setup_teardown_vars, system, hwclock_has_compa
      Test changing the system clock. We are only able to set it up to a
      resolution of a second so this test may appear to run in negative time.
      """
@@ -1578,7 +1449,7 @@ index 367fa5d6aa9..06a6f1bd556 100644
  
      msg = "Difference in times is too large. Now: {} Fake: {}".format(
          time_now, cmp_time
-@@ -262,11 +263,11 @@ def test_set_system_date_time_utcoffset_east(
+@@ -297,11 +298,11 @@ def test_set_system_date_time_utcoffset_east(
      Test changing the system clock. We are only able to set it up to a
      resolution of a second so this test may appear to run in negative time.
      """
@@ -1592,7 +1463,7 @@ index 367fa5d6aa9..06a6f1bd556 100644
  
      msg = "Difference in times is too large. Now: {} Fake: {}".format(
          time_now, cmp_time
-@@ -286,11 +287,11 @@ def test_set_system_date_time_utcoffset_west(
+@@ -321,11 +322,11 @@ def test_set_system_date_time_utcoffset_west(
      Test changing the system clock. We are only able to set it up to a
      resolution of a second so this test may appear to run in negative time.
      """
@@ -1607,10 +1478,10 @@ index 367fa5d6aa9..06a6f1bd556 100644
      msg = "Difference in times is too large. Now: {} Fake: {}".format(
          time_now, cmp_time
 diff --git a/tests/pytests/unit/modules/state/test_state.py b/tests/pytests/unit/modules/state/test_state.py
-index cff66defa9d..8b90a8871a3 100644
+index 64782ee659f..13500ff6e27 100644
 --- a/tests/pytests/unit/modules/state/test_state.py
 +++ b/tests/pytests/unit/modules/state/test_state.py
-@@ -280,7 +280,7 @@ class MockTarFile:
+@@ -279,7 +279,7 @@ class MockTarFile:
          return [MockTarFile]
  
      @staticmethod
@@ -1620,7 +1491,7 @@ index cff66defa9d..8b90a8871a3 100644
          Mock extractall method
          """
 diff --git a/tests/pytests/unit/states/file/test_tidied.py b/tests/pytests/unit/states/file/test_tidied.py
-index e31e33293e6..38476bfbce1 100644
+index 0139cd3ac76..e1d9123cdb4 100644
 --- a/tests/pytests/unit/states/file/test_tidied.py
 +++ b/tests/pytests/unit/states/file/test_tidied.py
 @@ -8,6 +8,7 @@ import salt.states.file as filestate
@@ -1725,7 +1596,7 @@ index e31e33293e6..38476bfbce1 100644
      mystat = MagicMock()
      mystat.st_atime = today_delta.total_seconds()
 diff --git a/tests/pytests/unit/test_fileserver.py b/tests/pytests/unit/test_fileserver.py
-index 49be3967dc4..9ed0ee564fa 100644
+index a1f3115d607..d74df1ea601 100644
 --- a/tests/pytests/unit/test_fileserver.py
 +++ b/tests/pytests/unit/test_fileserver.py
 @@ -4,6 +4,7 @@ import time
@@ -1816,64 +1687,6 @@ index 00000000000..039b3a13897
 +        assert kwargs.get("filter") == "data"
 +    finally:
 +        tar.close()
-diff --git a/tests/unit/modules/test_saltsupport.py b/tests/unit/modules/test_saltsupport.py
-index 2afdd69b3ee..b4099461eeb 100644
---- a/tests/unit/modules/test_saltsupport.py
-+++ b/tests/unit/modules/test_saltsupport.py
-@@ -376,7 +376,7 @@ class LogCollectorTestCase(TestCase, LoaderModuleMockMixin):
-         """
-         utcmock = MagicMock()
-         utcmock.utcnow = MagicMock(return_value=datetime.datetime.utcfromtimestamp(0))
--        with patch("datetime.datetime", utcmock):
-+        with patch("salt.utils.timeutil", utcmock):
-             msg = "Upgrading /dev/null device"
-             out = saltsupport.LogCollector()
-             out.msg(msg, title="Here")
-@@ -397,7 +397,7 @@ class LogCollectorTestCase(TestCase, LoaderModuleMockMixin):
-         """
-         utcmock = MagicMock()
-         utcmock.utcnow = MagicMock(return_value=datetime.datetime.utcfromtimestamp(0))
--        with patch("datetime.datetime", utcmock):
-+        with patch("salt.utils.timeutil", utcmock):
-             msg = "SIMM crosstalk during tectonic stress"
-             out = saltsupport.LogCollector()
-             out.info(msg)
-@@ -418,7 +418,7 @@ class LogCollectorTestCase(TestCase, LoaderModuleMockMixin):
-         """
-         utcmock = MagicMock()
-         utcmock.utcnow = MagicMock(return_value=datetime.datetime.utcfromtimestamp(0))
--        with patch("datetime.datetime", utcmock):
-+        with patch("salt.utils.timeutil", utcmock):
-             msg = "Webmaster kidnapped by evil cult"
-             out = saltsupport.LogCollector()
-             out.put(msg)
-@@ -439,7 +439,7 @@ class LogCollectorTestCase(TestCase, LoaderModuleMockMixin):
-         """
-         utcmock = MagicMock()
-         utcmock.utcnow = MagicMock(return_value=datetime.datetime.utcfromtimestamp(0))
--        with patch("datetime.datetime", utcmock):
-+        with patch("salt.utils.timeutil", utcmock):
-             msg = "Your e-mail is now being delivered by USPS"
-             out = saltsupport.LogCollector()
-             out.warning(msg)
-@@ -460,7 +460,7 @@ class LogCollectorTestCase(TestCase, LoaderModuleMockMixin):
-         """
-         utcmock = MagicMock()
-         utcmock.utcnow = MagicMock(return_value=datetime.datetime.utcfromtimestamp(0))
--        with patch("datetime.datetime", utcmock):
-+        with patch("salt.utils.timeutil", utcmock):
-             msg = "Learning curve appears to be fractal"
-             out = saltsupport.LogCollector()
-             out.error(msg)
-@@ -481,7 +481,7 @@ class LogCollectorTestCase(TestCase, LoaderModuleMockMixin):
-         """
-         utcmock = MagicMock()
-         utcmock.utcnow = MagicMock(return_value=datetime.datetime.utcfromtimestamp(0))
--        with patch("datetime.datetime", utcmock):
-+        with patch("salt.utils.timeutil", utcmock):
-             out = saltsupport.LogCollector()
-             out.highlight("The {} TTYs became {} TTYs and vice versa", "real", "pseudo")
-             assert saltsupport.LogCollector.INFO in out.messages
 diff --git a/tests/unit/modules/test_x509.py b/tests/unit/modules/test_x509.py
 index a5c44f0ed2b..9f7c67b59d0 100644
 --- a/tests/unit/modules/test_x509.py
@@ -1914,19 +1727,10 @@ index a5c44f0ed2b..9f7c67b59d0 100644
          not_before = not_before.replace(tzinfo=M2Crypto.ASN1.UTC)
          not_before_str = datetime.datetime.strftime(not_before, fmt)
 diff --git a/tools/changelog.py b/tools/changelog.py
-index d4d8b662829..2edcc085b04 100644
+index f973947f2b6..b9a1deebbf8 100644
 --- a/tools/changelog.py
 +++ b/tools/changelog.py
-@@ -215,7 +215,7 @@ def update_rpm(ctx: Context, salt_version: Version, draft: bool = False):
-         capture=True,
-         check=True,
-     ).stdout.decode()
--    dt = datetime.datetime.utcnow()
-+    dt = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
-     date = dt.strftime("%a %b %d %Y")
-     header = f"* {date} Salt Project Packaging <saltproject-packaging@vmware.com> - {str_salt_version}\n"
-     parts = orig.split("%changelog")
-@@ -258,7 +258,7 @@ def update_deb(ctx: Context, salt_version: Version, draft: bool = False):
+@@ -168,7 +168,7 @@ def update_deb(ctx: Context, salt_version: Version, draft: bool = False):
          salt_version = _get_salt_version(ctx)
      changes = _get_pkg_changelog_contents(ctx, salt_version)
      formated = "\n".join([f"  {_.replace('-', '*', 1)}" for _ in changes.split("\n")])
@@ -1936,5 +1740,5 @@ index d4d8b662829..2edcc085b04 100644
      tmpchanges = "pkg/rpm/salt.spec.1"
      debian_changelog_path = "pkg/debian/changelog"
 -- 
-2.54.0
+2.56.1
 

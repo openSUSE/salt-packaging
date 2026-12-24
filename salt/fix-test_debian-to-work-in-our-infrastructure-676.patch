@@ -1,4 +1,4 @@
-From a6d27a6f50bbbea539ec64bf96a5b9755e32bf69 Mon Sep 17 00:00:00 2001
+From f281168321de2a2212f99c0d58ffc4fef2ffff66 Mon Sep 17 00:00:00 2001
 From: Marek Czernek <marek.czernek@suse.com>
 Date: Wed, 4 Sep 2024 13:11:05 +0200
 Subject: [PATCH] Fix test_debian to work in our infrastructure (#676)
@@ -8,10 +8,10 @@ Subject: [PATCH] Fix test_debian to work in our infrastructure (#676)
  1 file changed, 1 insertion(+), 1 deletion(-)
 
 diff --git a/tests/pytests/functional/states/pkgrepo/test_debian.py b/tests/pytests/functional/states/pkgrepo/test_debian.py
-index 87716706d5e..7bda100b634 100644
+index 340e8e0de23..199916890fd 100644
 --- a/tests/pytests/functional/states/pkgrepo/test_debian.py
 +++ b/tests/pytests/functional/states/pkgrepo/test_debian.py
-@@ -205,7 +205,7 @@ def ubuntu_state_tree(system_aptsources, state_tree, grains):
+@@ -212,7 +212,7 @@ def ubuntu_state_tree(system_aptsources, state_tree, grains):
          - dist: {{ codename }}
          - file: /etc/apt/sources.list.d/firefox-beta.list
          - keyid: CE49EC21
@@ -21,5 +21,5 @@ index 87716706d5e..7bda100b634 100644
  
      {%- if backports %}{%- do ubuntu_repos.append('kubuntu-ppa') %}
 -- 
-2.46.0
+2.56.1
 

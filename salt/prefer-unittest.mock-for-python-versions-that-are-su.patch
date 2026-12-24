@@ -1,4 +1,4 @@
-From 107de57586f0b0f784771543b942dfb6bb70453a Mon Sep 17 00:00:00 2001
+From e0aa606d22bcc573e5c2cb65f3574835ce51cc0e Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Yeray=20Guti=C3=A9rrez=20Cedr=C3=A9s?=
  <yeray.gutierrez@suse.com>
 Date: Wed, 13 Dec 2023 11:03:45 +0000
@@ -9,21 +9,21 @@ Subject: [PATCH] Prefer unittest.mock for Python versions that are
  requirements/pytest.txt                       |  2 +-
  .../unit/cloud/clouds/test_dimensiondata.py   |  4 +-
  tests/pytests/unit/cloud/clouds/test_gce.py   |  4 +-
- tests/support/mock.py                         | 48 +++++++++----------
- 4 files changed, 25 insertions(+), 33 deletions(-)
+ tests/support/mock.py                         | 50 +++++++++----------
+ 4 files changed, 26 insertions(+), 34 deletions(-)
 
 diff --git a/requirements/pytest.txt b/requirements/pytest.txt
-index 5b67583a3d..0bead83f5b 100644
+index a889bc130ae..6bb444352c2 100644
 --- a/requirements/pytest.txt
 +++ b/requirements/pytest.txt
 @@ -1,4 +1,4 @@
--mock >= 3.0.0
+-mock >= 5.2.0
 +mock >= 3.0.0; python_version < '3.8'
  # PyTest
- pytest >= 7.0.1; python_version <= "3.6"
- pytest >= 7.2.0; python_version > "3.6"
+ docker >= 7.1.0; python_version >= '3.8'
+ docker < 7.1.0; python_version < '3.8'
 diff --git a/tests/pytests/unit/cloud/clouds/test_dimensiondata.py b/tests/pytests/unit/cloud/clouds/test_dimensiondata.py
-index e196805004..aab2e686f2 100644
+index e1968050044..aab2e686f26 100644
 --- a/tests/pytests/unit/cloud/clouds/test_dimensiondata.py
 +++ b/tests/pytests/unit/cloud/clouds/test_dimensiondata.py
 @@ -11,7 +11,6 @@ from salt.cloud.clouds import dimensiondata
@@ -45,7 +45,7 @@ index e196805004..aab2e686f2 100644
  
  def test_provider_matches():
 diff --git a/tests/pytests/unit/cloud/clouds/test_gce.py b/tests/pytests/unit/cloud/clouds/test_gce.py
-index 265818016e..ec1346a978 100644
+index 265818016e8..ec1346a978d 100644
 --- a/tests/pytests/unit/cloud/clouds/test_gce.py
 +++ b/tests/pytests/unit/cloud/clouds/test_gce.py
 @@ -13,7 +13,6 @@ from salt.cloud.clouds import gce
@@ -67,10 +67,10 @@ index 265818016e..ec1346a978 100644
  
  @pytest.mark.parametrize(
 diff --git a/tests/support/mock.py b/tests/support/mock.py
-index 2256ad8f5d..59e5fcbc8e 100644
+index 9a6778684b4..b65726d4077 100644
 --- a/tests/support/mock.py
 +++ b/tests/support/mock.py
-@@ -18,37 +18,33 @@ import copy
+@@ -19,38 +19,34 @@ import copy
  import errno
  import fnmatch
  import sys
@@ -83,6 +83,7 @@ index 2256ad8f5d..59e5fcbc8e 100644
 -    ANY,
 -    DEFAULT,
 -    FILTER_DIR,
+-    AsyncMock,
 -    MagicMock,
 -    Mock,
 -    NonCallableMagicMock,
@@ -107,6 +108,7 @@ index 2256ad8f5d..59e5fcbc8e 100644
 +ANY = mock.ANY
 +DEFAULT = mock.DEFAULT
 +FILTER_DIR = mock.FILTER_DIR
++AsyncMock = mock.AsyncMock
 +MagicMock = mock.MagicMock
 +Mock = mock.Mock
 +NonCallableMagicMock = mock.NonCallableMagicMock
@@ -131,5 +133,5 @@ index 2256ad8f5d..59e5fcbc8e 100644
      def __init__(self, filename, read_data, *args, **kwargs):
          self.filename = filename
 -- 
-2.41.0
+2.56.1
 

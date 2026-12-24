@@ -1,4 +1,4 @@
-From 53a5a62191b81c6838c3041cf95ffeb12fbab5b5 Mon Sep 17 00:00:00 2001
+From 5b25c1ec8766912f3808d21b3e4fc505004e8151 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Pablo=20Su=C3=A1rez=20Hern=C3=A1ndez?=
  <psuarezhernandez@suse.com>
 Date: Mon, 19 Jun 2023 15:35:41 +0100
@@ -10,10 +10,10 @@ Subject: [PATCH] Make master_tops compatible with Salt 3000 and older
  1 file changed, 4 insertions(+)
 
 diff --git a/salt/master.py b/salt/master.py
-index da1eb8cef5..fc243ef674 100644
+index 1b32ef7ee28..9bfc5998218 100644
 --- a/salt/master.py
 +++ b/salt/master.py
-@@ -1213,6 +1213,7 @@ class AESFuncs(TransportMethods):
+@@ -1270,6 +1270,7 @@ class AESFuncs(TransportMethods):
          "_dir_list",
          "_symlink_list",
          "_file_envs",
@@ -21,7 +21,7 @@ index da1eb8cef5..fc243ef674 100644
      )
  
      def __init__(self, opts, context=None):
-@@ -1412,6 +1413,9 @@ class AESFuncs(TransportMethods):
+@@ -1447,6 +1448,9 @@ class AESFuncs(TransportMethods):
              return {}
          return self.masterapi._master_tops(load, skip_verify=True)
  
@@ -32,6 +32,5 @@ index da1eb8cef5..fc243ef674 100644
          """
          Return the master options to the minion
 -- 
-2.41.0
-
+2.56.1
 

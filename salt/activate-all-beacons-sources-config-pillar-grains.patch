@@ -1,4 +1,4 @@
-From f2938966bd1fcb46df0f202f5a86729ab190565a Mon Sep 17 00:00:00 2001
+From c071a8f5f750032cdd80db1c1b14c4747511f92e Mon Sep 17 00:00:00 2001
 From: Bo Maryniuk <bo@suse.de>
 Date: Tue, 17 Oct 2017 16:52:33 +0200
 Subject: [PATCH] Activate all beacons sources: config/pillar/grains
@@ -8,10 +8,10 @@ Subject: [PATCH] Activate all beacons sources: config/pillar/grains
  1 file changed, 1 insertion(+), 3 deletions(-)
 
 diff --git a/salt/minion.py b/salt/minion.py
-index 6237fcc4b7..2f905e4a4f 100644
+index dda79d8643f..23df9af6626 100644
 --- a/salt/minion.py
 +++ b/salt/minion.py
-@@ -503,9 +503,7 @@ class MinionBase:
+@@ -830,9 +830,7 @@ class MinionBase:
          the pillar or grains changed
          """
          if "config.merge" in functions:
@@ -23,6 +23,5 @@ index 6237fcc4b7..2f905e4a4f 100644
                  return self.beacons.process(
                      b_conf, self.opts["grains"]
 -- 
-2.39.2
-
+2.56.1
 

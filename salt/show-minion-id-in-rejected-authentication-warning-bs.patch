@@ -1,4 +1,4 @@
-From 6f238e2bd99d31a17d8697077f00054460f1ba8d Mon Sep 17 00:00:00 2001
+From 1f128e7115f713816b2200605abbd25a186da514 Mon Sep 17 00:00:00 2001
 From: Victor Zhestkov <vzhestkov@suse.com>
 Date: Wed, 16 Dec 2026 17:42:21 +0300
 Subject: [PATCH] Show minion ID in rejected authentication warning
@@ -24,8 +24,8 @@ Co-authored-by: Ahmad Yasser <ahmadnis123@gmail.com>
 ---
  changelog/68671.fixed.md                  |  2 +
  salt/channel/server.py                    | 10 +++-
- tests/pytests/unit/channel/test_server.py | 58 +++++++++++++++++++++++
- 3 files changed, 68 insertions(+), 2 deletions(-)
+ tests/pytests/unit/channel/test_server.py | 56 +++++++++++++++++++++++
+ 3 files changed, 66 insertions(+), 2 deletions(-)
  create mode 100644 changelog/68671.fixed.md
 
 diff --git a/changelog/68671.fixed.md b/changelog/68671.fixed.md
@@ -37,10 +37,10 @@ index 00000000000..c9a30e70525
 +Improved the rejected authentication warning message to include the minion ID,
 +making it easier for administrators to identify which minions need upgrading.
 diff --git a/salt/channel/server.py b/salt/channel/server.py
-index 7b6796e3b06..856e0b31888 100644
+index f27aed27853..0a1c6b10519 100644
 --- a/salt/channel/server.py
 +++ b/salt/channel/server.py
-@@ -146,9 +146,15 @@ class ReqServerChannel:
+@@ -145,9 +145,15 @@ class ReqServerChannel:
          # Enforce minimum authentication protocol version to prevent downgrade attacks
          minimum_version = self.opts.get("minimum_auth_version", 0)
          if minimum_version > 0 and version < minimum_version:
@@ -59,19 +59,10 @@ index 7b6796e3b06..856e0b31888 100644
                  minimum_version,
              )
 diff --git a/tests/pytests/unit/channel/test_server.py b/tests/pytests/unit/channel/test_server.py
-index 5ebd5ef83bc..4f070fb1593 100644
+index 299c960f35f..d6c0f14118b 100644
 --- a/tests/pytests/unit/channel/test_server.py
 +++ b/tests/pytests/unit/channel/test_server.py
-@@ -166,6 +166,8 @@ def auth_minion_opts(pki_dir, auth_master_opts):
-         "id": "test-minion",
-         "__role": "minion",
-         "keysize": 4096,
-+        "encryption_algorithm": "OAEP-SHA1",
-+        "signing_algorithm": "PKCS1v15-SHA1",
-     }
- 
- 
-@@ -327,6 +329,62 @@ def test_handle_message_version_extraction(auth_master_opts):
+@@ -345,6 +345,62 @@ def test_handle_message_version_extraction(auth_master_opts):
      ), "Expected minimum auth version to be at least 3"
  
  

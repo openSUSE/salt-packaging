@@ -1,4 +1,4 @@
-From 30fd274d606b565a0a63fbc7f2fd67aec3c495b1 Mon Sep 17 00:00:00 2001
+From 95706517cee1797893aca96162cfe4e70b5d3e2e Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Pablo=20Su=C3=A1rez=20Hern=C3=A1ndez?=
  <psuarezhernandez@suse.com>
 Date: Mon, 27 May 2024 12:01:53 +0100
@@ -47,28 +47,25 @@ Co-authored-by: Pedro Algarvio <pedro@algarvio.me>
 ---
  salt/modules/status.py                        | 11 +++---
  tests/conftest.py                             |  2 +
- tests/integration/modules/test_pip.py         |  4 ++
  tests/pytests/functional/cache/test_consul.py |  4 ++
- tests/pytests/functional/modules/test_pip.py  |  1 +
+ tests/pytests/functional/modules/test_pip.py  |  6 +++
  .../functional/states/test_pip_state.py       | 11 ++++++
  tests/pytests/functional/states/test_pkg.py   |  4 ++
- .../integration/cli/test_syndic_eauth.py      |  4 +-
+ .../integration/cli/test_syndic_eauth.py      |  2 +-
  .../integration/daemons/test_memory_leak.py   |  2 +-
  .../integration/modules/test_cmdmod.py        |  1 +
  .../pytests/integration/modules/test_virt.py  |  4 ++
  .../integration/ssh/test_pre_flight.py        |  4 ++
- .../pytests/integration/ssh/test_ssh_setup.py |  1 +
  tests/pytests/scenarios/setup/test_man.py     |  6 +++
- .../unit/modules/dockermod/test_module.py     | 20 +++++-----
  tests/unit/modules/test_zypperpkg.py          |  1 +
  tests/unit/utils/test_schema.py               | 37 +++++++++++++++----
- 17 files changed, 92 insertions(+), 25 deletions(-)
+ 14 files changed, 80 insertions(+), 15 deletions(-)
 
 diff --git a/salt/modules/status.py b/salt/modules/status.py
-index 4b0a3b0d400..33e5d7b8df5 100644
+index 71fa6f49cc9..1b21dfb4d67 100644
 --- a/salt/modules/status.py
 +++ b/salt/modules/status.py
-@@ -1052,11 +1052,12 @@ def diskusage(*args):
+@@ -1050,11 +1050,12 @@ def diskusage(*args):
      # query the filesystems disk usage
      ret = {}
      for path in selected:
@@ -87,35 +84,20 @@ index 4b0a3b0d400..33e5d7b8df5 100644
  
  
 diff --git a/tests/conftest.py b/tests/conftest.py
-index a7777c2cea6..ad57b4adef4 100644
+index b305664a4a9..5b934021bc1 100644
 --- a/tests/conftest.py
 +++ b/tests/conftest.py
-@@ -1428,6 +1428,8 @@ def sshd_server(salt_factories, sshd_config_dir, salt_master, grains):
+@@ -1396,6 +1396,8 @@ def sshd_server(salt_factories, sshd_config_dir, salt_master, grains):
          "/usr/libexec/openssh/sftp-server",
          # Arch Linux
          "/usr/lib/ssh/sftp-server",
 +        # openSUSE Tumbleweed and SL Micro 6.0
 +        "/usr/libexec/ssh/sftp-server",
+         # Photon OS 5
+         "/usr/libexec/sftp-server",
      ]
-     sftp_server_path = None
-     for path in sftp_server_paths:
-diff --git a/tests/integration/modules/test_pip.py b/tests/integration/modules/test_pip.py
-index 83457b467c8..d57e9cd2aea 100644
---- a/tests/integration/modules/test_pip.py
-+++ b/tests/integration/modules/test_pip.py
-@@ -557,6 +557,10 @@ class PipModuleTest(ModuleCase):
-     @pytest.mark.skip_initial_gh_actions_failure(
-         reason="This was skipped on older golden images and is failing on newer."
-     )
-+    @pytest.mark.skipif(
-+        bool(salt.utils.path.which("transactional-update")),
-+        reason="Skipping on transactional systems",
-+    )
-     def test_system_pip3(self):
- 
-         self.run_function(
 diff --git a/tests/pytests/functional/cache/test_consul.py b/tests/pytests/functional/cache/test_consul.py
-index 30dc6925f26..996a1e932b6 100644
+index 460928d8506..c1e7f0c225f 100644
 --- a/tests/pytests/functional/cache/test_consul.py
 +++ b/tests/pytests/functional/cache/test_consul.py
 @@ -11,6 +11,10 @@ import salt.loader
@@ -130,30 +112,49 @@ index 30dc6925f26..996a1e932b6 100644
  
  log = logging.getLogger(__name__)
 diff --git a/tests/pytests/functional/modules/test_pip.py b/tests/pytests/functional/modules/test_pip.py
-index 9b87735b68f..e04baa7c43f 100644
+index fa2b1a6573d..bc7072f711f 100644
 --- a/tests/pytests/functional/modules/test_pip.py
 +++ b/tests/pytests/functional/modules/test_pip.py
-@@ -22,6 +22,7 @@ from tests.support.helpers import VirtualEnv
+@@ -7,6 +7,7 @@ from contextlib import contextmanager
+ 
+ import pytest
+ 
++import salt.utils.path
+ import salt.utils.platform
+ from salt.exceptions import CommandNotFoundError
+ from salt.modules.virtualenv_mod import KNOWN_BINARY_NAMES
+@@ -78,6 +79,7 @@ def _pip_successful_install(
+         "pip>=21.0",
+     ),
  )
- @pytest.mark.requires_network
- @pytest.mark.slow_test
 +@pytest.mark.skip_if_binaries_missing("virtualenv", reason="Needs virtualenv binary")
- def test_list_available_packages(modules, pip_version, tmp_path):
+ def test_list_available_packages(pip, pip_version, tmp_path):
      with VirtualEnv(venv_dir=tmp_path, pip_requirement=pip_version) as virtualenv:
          virtualenv.install("-U", pip_version)
+@@ -327,6 +329,10 @@ def test_pip_non_existent_log_file(venv, pip, tmp_path, touch):
+ )
+ @pytest.mark.destructive_test
+ @pytest.mark.skip_on_windows(reason="test specific for linux usage of /bin/python")
++@pytest.mark.skipif(
++    bool(salt.utils.path.which("transactional-update")),
++    reason="Skipping on transactional systems",
++)
+ @pytest.mark.skip_initial_gh_actions_failure(
+     reason="This was skipped on older golden images and is failing on newer."
+ )
 diff --git a/tests/pytests/functional/states/test_pip_state.py b/tests/pytests/functional/states/test_pip_state.py
-index 3fc6ac7a1df..1921751b5dc 100644
+index 8f52245873c..7fa9314c9af 100644
 --- a/tests/pytests/functional/states/test_pip_state.py
 +++ b/tests/pytests/functional/states/test_pip_state.py
-@@ -94,6 +94,7 @@ def test_pip_installed_removed(modules, states):
+@@ -127,6 +127,7 @@ def test_pip_installed_removed(states, pkg_name):
  
  
  @pytest.mark.slow_test
 +@pytest.mark.skip_if_binaries_missing("virtualenv", reason="Needs virtualenv binary")
- def test_pip_installed_removed_venv(tmp_path, create_virtualenv, states):
-     venv_dir = tmp_path / "pip_installed_removed"
-     create_virtualenv(str(venv_dir))
-@@ -105,6 +106,7 @@ def test_pip_installed_removed_venv(tmp_path, create_virtualenv, states):
+ def test_pip_installed_removed_venv(states, venv, pkg_name):
+     ret = states.pip.installed(name=pkg_name, bin_env=str(venv.venv_dir))
+     assert ret.result is True
+@@ -135,6 +136,7 @@ def test_pip_installed_removed_venv(states, venv, pkg_name):
  
  
  @pytest.mark.slow_test
@@ -161,23 +162,23 @@ index 3fc6ac7a1df..1921751b5dc 100644
  def test_pip_installed_errors(tmp_path, modules, state_tree):
      venv_dir = tmp_path / "pip-installed-errors"
      # Since we don't have the virtualenv created, pip.installed will
-@@ -141,6 +143,7 @@ pep8-pip:
-                 assert state_return.result is True
+@@ -166,6 +168,7 @@ def test_pip_installed_errors(tmp_path, modules, state_tree):
+                     assert state_return.result is True
  
  
 +@pytest.mark.skip_if_binaries_missing("virtualenv", reason="Needs virtualenv binary")
- def test_pip_installed_name_test_mode(tmp_path, create_virtualenv, states):
+ def test_pip_installed_name_test_mode(states, venv, pkg_name):
      """
      Test pip.installed state while test=true
-@@ -154,6 +157,7 @@ def test_pip_installed_name_test_mode(tmp_path, create_virtualenv, states):
-     assert name in ret.comment
+@@ -174,6 +177,7 @@ def test_pip_installed_name_test_mode(states, venv, pkg_name):
+     assert pkg_name in ret.comment
  
  
 +@pytest.mark.skip_if_binaries_missing("virtualenv", reason="Needs virtualenv binary")
- def test_pip_installed_pkgs_test_mode(tmp_path, create_virtualenv, states):
+ def test_pip_installed_pkgs_test_mode(states, venv):
      """
      Test pip.installed state while test=true
-@@ -168,6 +172,7 @@ def test_pip_installed_pkgs_test_mode(tmp_path, create_virtualenv, states):
+@@ -187,6 +191,7 @@ def test_pip_installed_pkgs_test_mode(states, venv):
  
  
  @pytest.mark.slow_test
@@ -185,59 +186,59 @@ index 3fc6ac7a1df..1921751b5dc 100644
  def test_issue_2028_pip_installed_state(
      tmp_path, modules, state_tree, get_python_executable
  ):
-@@ -226,6 +231,7 @@ pep8-pip:
+@@ -244,6 +249,7 @@ def test_issue_2028_pip_installed_state(
  
  
  @pytest.mark.slow_test
 +@pytest.mark.skip_if_binaries_missing("virtualenv", reason="Needs virtualenv binary")
- def test_issue_2087_missing_pip(tmp_path, create_virtualenv, modules):
-     venv_dir = tmp_path / "issue-2087-missing-pip"
- 
-@@ -271,6 +277,7 @@ pip.installed:
+ def test_issue_2087_missing_pip(modules, venv, pkg_name, state_tree):
+     sls_name = "issue-2087-missing-pip"
+     sls_contents = f"""
+@@ -286,6 +292,7 @@ def test_issue_2087_missing_pip(modules, venv, pkg_name, state_tree):
  @pytest.mark.destructive_test
  @pytest.mark.slow_test
  @pytest.mark.skip_if_not_root
 +@pytest.mark.skip_if_binaries_missing("virtualenv", reason="Needs virtualenv binary")
- def test_issue_6912_wrong_owner(tmp_path, create_virtualenv, modules, states):
+ def test_issue_6912_wrong_owner(tmp_path, create_virtualenv, states, account):
      # Setup virtual environment directory to be used throughout the test
      venv_dir = tmp_path / "6912-wrong-owner"
-@@ -338,6 +345,7 @@ def test_issue_6912_wrong_owner(tmp_path, create_virtualenv, modules, states):
+@@ -343,6 +350,7 @@ def test_issue_6912_wrong_owner(tmp_path, create_virtualenv, states, account):
  @pytest.mark.skip_on_darwin(reason="Test is flaky on macosx")
  @pytest.mark.slow_test
  @pytest.mark.skip_if_not_root
 +@pytest.mark.skip_if_binaries_missing("virtualenv", reason="Needs virtualenv binary")
  def test_issue_6912_wrong_owner_requirements_file(
-     tmp_path, create_virtualenv, state_tree, modules, states
+     tmp_path, create_virtualenv, state_tree, states, account
  ):
-@@ -409,6 +417,7 @@ def test_issue_6912_wrong_owner_requirements_file(
+@@ -404,6 +412,7 @@ def test_issue_6912_wrong_owner_requirements_file(
  
  @pytest.mark.destructive_test
  @pytest.mark.slow_test
 +@pytest.mark.skip_if_binaries_missing("virtualenv", reason="Needs virtualenv binary")
+ @pytest.mark.requires_network
  def test_issue_6833_pip_upgrade_pip(tmp_path, create_virtualenv, modules, states):
      # Create the testing virtualenv
-     if sys.platform == "win32":
-@@ -465,6 +474,7 @@ def test_issue_6833_pip_upgrade_pip(tmp_path, create_virtualenv, modules, states
+@@ -473,6 +482,7 @@ def test_issue_6833_pip_upgrade_pip(tmp_path, create_virtualenv, modules, states
  
  
  @pytest.mark.slow_test
 +@pytest.mark.skip_if_binaries_missing("virtualenv", reason="Needs virtualenv binary")
- def test_pip_installed_specific_env(
-     tmp_path, state_tree_prod, states, create_virtualenv
- ):
-@@ -514,6 +524,7 @@ def test_pip_installed_specific_env(
+ def test_pip_installed_specific_env(state_tree_prod, states, venv):
+     contents = "pep8\n"
+ 
+@@ -515,6 +525,7 @@ def test_pip_installed_specific_env(state_tree_prod, states, venv):
  
  
  @pytest.mark.slow_test
 +@pytest.mark.skip_if_binaries_missing("virtualenv", reason="Needs virtualenv binary")
- def test_22359_pip_installed_unless_does_not_trigger_warnings(
-     create_virtualenv, tmp_path, states
- ):
+ def test_22359_pip_installed_unless_does_not_trigger_warnings(states, venv):
+     # This test case should be moved to a format_call unit test specific to
+     # the state internal keywords
 diff --git a/tests/pytests/functional/states/test_pkg.py b/tests/pytests/functional/states/test_pkg.py
-index 864c1d025f3..9e5a8350ad9 100644
+index 19c32f45939..c7babf6803b 100644
 --- a/tests/pytests/functional/states/test_pkg.py
 +++ b/tests/pytests/functional/states/test_pkg.py
-@@ -19,6 +19,10 @@ pytestmark = [
+@@ -20,6 +20,10 @@ pytestmark = [
      pytest.mark.slow_test,
      pytest.mark.skip_if_not_root,
      pytest.mark.destructive_test,
@@ -245,30 +246,28 @@ index 864c1d025f3..9e5a8350ad9 100644
 +        bool(salt.utils.path.which("transactional-update")),
 +        reason="Skipping on transactional systems",
 +    ),
+     pytest.mark.windows_whitelisted,
+     pytest.mark.timeout_unless_on_windows(240),
  ]
- 
- 
 diff --git a/tests/pytests/integration/cli/test_syndic_eauth.py b/tests/pytests/integration/cli/test_syndic_eauth.py
-index 218022b9e3c..8dcdd3fbd28 100644
+index c2188ca55dc..d1bd82568bf 100644
 --- a/tests/pytests/integration/cli/test_syndic_eauth.py
 +++ b/tests/pytests/integration/cli/test_syndic_eauth.py
-@@ -6,7 +6,9 @@ import time
+@@ -9,7 +9,7 @@ import pytest
  
- import pytest
+ from tests.conftest import CODE_DIR
  
 -docker = pytest.importorskip("docker")
-+from tests.conftest import CODE_DIR
-+
 +docker = pytest.importorskip("docker", minversion="4.0.0")
  
+ log = logging.getLogger(__name__)
  INSIDE_CONTAINER = os.getenv("HOSTNAME", "") == "salt-test-container"
- 
 diff --git a/tests/pytests/integration/daemons/test_memory_leak.py b/tests/pytests/integration/daemons/test_memory_leak.py
-index 8157091c44e..f2c5307f1a5 100644
+index c36a9b3704c..b3169dcc6a3 100644
 --- a/tests/pytests/integration/daemons/test_memory_leak.py
 +++ b/tests/pytests/integration/daemons/test_memory_leak.py
-@@ -49,7 +49,7 @@ def file_add_delete_sls(testfile_path, base_env_state_tree_root_dir):
- 
+@@ -47,7 +47,7 @@ def file_add_delete_sls(tmp_path, salt_master):
+ @pytest.mark.skip_on_windows(reason="Windows is a spawning platform, won't work")
  @pytest.mark.skip_on_darwin(reason="MacOS is a spawning platform, won't work")
  @pytest.mark.skipif(GITHUB_ACTIONS, reason="Test is failing in GitHub Actions")
 -@pytest.mark.flaky(max_runs=4)
@@ -277,10 +276,10 @@ index 8157091c44e..f2c5307f1a5 100644
      max_usg = None
  
 diff --git a/tests/pytests/integration/modules/test_cmdmod.py b/tests/pytests/integration/modules/test_cmdmod.py
-index d9c326c3f0a..d0b993ddbcf 100644
+index c2b5df426eb..2b4a8614d8e 100644
 --- a/tests/pytests/integration/modules/test_cmdmod.py
 +++ b/tests/pytests/integration/modules/test_cmdmod.py
-@@ -63,6 +63,7 @@ def test_avoid_injecting_shell_code_as_root(
+@@ -78,6 +78,7 @@ def test_avoid_injecting_shell_code_as_root(
  
  
  @pytest.mark.slow_test
@@ -289,10 +288,10 @@ index d9c326c3f0a..d0b993ddbcf 100644
      """
      cmd_blacklist_glob
 diff --git a/tests/pytests/integration/modules/test_virt.py b/tests/pytests/integration/modules/test_virt.py
-index 572923764bb..a1cd577fe76 100644
+index c5ded228b36..2296a71078f 100644
 --- a/tests/pytests/integration/modules/test_virt.py
 +++ b/tests/pytests/integration/modules/test_virt.py
-@@ -26,6 +26,10 @@ pytestmark = [
+@@ -28,6 +28,10 @@ pytestmark = [
          Version(docker.__version__) < Version("4.0.0"),
          reason="Test does not work in this version of docker-py",
      ),
@@ -304,10 +303,10 @@ index 572923764bb..a1cd577fe76 100644
  
  
 diff --git a/tests/pytests/integration/ssh/test_pre_flight.py b/tests/pytests/integration/ssh/test_pre_flight.py
-index 09c65d29430..ac32b8d90fd 100644
+index 7dc56f37535..7bc43edd578 100644
 --- a/tests/pytests/integration/ssh/test_pre_flight.py
 +++ b/tests/pytests/integration/ssh/test_pre_flight.py
-@@ -235,6 +235,10 @@ def demote(user_uid, user_gid):
+@@ -230,6 +230,10 @@ def demote(user_uid, user_gid):
  
  
  @pytest.mark.slow_test
@@ -318,23 +317,11 @@ index 09c65d29430..ac32b8d90fd 100644
  def test_ssh_pre_flight_perms(salt_ssh_cli, caplog, _create_roster, account):
      """
      Test to ensure standard user cannot run pre flight script
-diff --git a/tests/pytests/integration/ssh/test_ssh_setup.py b/tests/pytests/integration/ssh/test_ssh_setup.py
-index 97494bed36b..3b4cede85f8 100644
---- a/tests/pytests/integration/ssh/test_ssh_setup.py
-+++ b/tests/pytests/integration/ssh/test_ssh_setup.py
-@@ -161,6 +161,7 @@ def salt_ssh_cli(
-     )
- 
- 
-+@pytest.mark.flaky_jail
- def test_setup(salt_ssh_cli, ssh_container_name, ssh_sub_container_name, ssh_password):
-     """
-     Test salt-ssh setup works
 diff --git a/tests/pytests/scenarios/setup/test_man.py b/tests/pytests/scenarios/setup/test_man.py
-index 28f0d6285a3..f10fe711f2d 100644
+index fa761ed2415..042c608a47a 100644
 --- a/tests/pytests/scenarios/setup/test_man.py
 +++ b/tests/pytests/scenarios/setup/test_man.py
-@@ -9,6 +9,9 @@ import pytest
+@@ -10,6 +10,9 @@ import pytest
  
  import salt.utils.platform
  from salt.modules.virtualenv_mod import KNOWN_BINARY_NAMES
@@ -344,7 +331,7 @@ index 28f0d6285a3..f10fe711f2d 100644
  
  pytestmark = [
      pytest.mark.core_test,
-@@ -16,6 +19,9 @@ pytestmark = [
+@@ -17,6 +20,9 @@ pytestmark = [
      pytest.mark.skip_on_aix,
      pytest.mark.skip_initial_onedir_failure,
      pytest.mark.skip_if_binaries_missing(*KNOWN_BINARY_NAMES, check_all=False),
@@ -354,114 +341,20 @@ index 28f0d6285a3..f10fe711f2d 100644
  ]
  
  
-diff --git a/tests/pytests/unit/modules/dockermod/test_module.py b/tests/pytests/unit/modules/dockermod/test_module.py
-index 1ac7dff52a5..a87d1add167 100644
---- a/tests/pytests/unit/modules/dockermod/test_module.py
-+++ b/tests/pytests/unit/modules/dockermod/test_module.py
-@@ -357,7 +357,7 @@ def test_update_mine():
- 
- 
- @pytest.mark.skipif(
--    docker_mod.docker.version_info < (1, 5, 0),
-+    docker_mod._get_docker_py_versioninfo() < (1, 5, 0),
-     reason="docker module must be installed to run this test or is too old. >=1.5.0",
- )
- def test_list_networks():
-@@ -381,7 +381,7 @@ def test_list_networks():
- 
- 
- @pytest.mark.skipif(
--    docker_mod.docker.version_info < (1, 5, 0),
-+    docker_mod._get_docker_py_versioninfo() < (1, 5, 0),
-     reason="docker module must be installed to run this test or is too old. >=1.5.0",
- )
- def test_create_network():
-@@ -425,7 +425,7 @@ def test_create_network():
- 
- 
- @pytest.mark.skipif(
--    docker_mod.docker.version_info < (1, 5, 0),
-+    docker_mod._get_docker_py_versioninfo() < (1, 5, 0),
-     reason="docker module must be installed to run this test or is too old. >=1.5.0",
- )
- def test_remove_network():
-@@ -447,7 +447,7 @@ def test_remove_network():
- 
- 
- @pytest.mark.skipif(
--    docker_mod.docker.version_info < (1, 5, 0),
-+    docker_mod._get_docker_py_versioninfo() < (1, 5, 0),
-     reason="docker module must be installed to run this test or is too old. >=1.5.0",
- )
- def test_inspect_network():
-@@ -469,7 +469,7 @@ def test_inspect_network():
- 
- 
- @pytest.mark.skipif(
--    docker_mod.docker.version_info < (1, 5, 0),
-+    docker_mod._get_docker_py_versioninfo() < (1, 5, 0),
-     reason="docker module must be installed to run this test or is too old. >=1.5.0",
- )
- def test_connect_container_to_network():
-@@ -494,7 +494,7 @@ def test_connect_container_to_network():
- 
- 
- @pytest.mark.skipif(
--    docker_mod.docker.version_info < (1, 5, 0),
-+    docker_mod._get_docker_py_versioninfo() < (1, 5, 0),
-     reason="docker module must be installed to run this test or is too old. >=1.5.0",
- )
- def test_disconnect_container_from_network():
-@@ -516,7 +516,7 @@ def test_disconnect_container_from_network():
- 
- 
- @pytest.mark.skipif(
--    docker_mod.docker.version_info < (1, 5, 0),
-+    docker_mod._get_docker_py_versioninfo() < (1, 5, 0),
-     reason="docker module must be installed to run this test or is too old. >=1.5.0",
- )
- def test_list_volumes():
-@@ -542,7 +542,7 @@ def test_list_volumes():
- 
- 
- @pytest.mark.skipif(
--    docker_mod.docker.version_info < (1, 5, 0),
-+    docker_mod._get_docker_py_versioninfo() < (1, 5, 0),
-     reason="docker module must be installed to run this test or is too old. >=1.5.0",
- )
- def test_create_volume():
-@@ -572,7 +572,7 @@ def test_create_volume():
- 
- 
- @pytest.mark.skipif(
--    docker_mod.docker.version_info < (1, 5, 0),
-+    docker_mod._get_docker_py_versioninfo() < (1, 5, 0),
-     reason="docker module must be installed to run this test or is too old. >=1.5.0",
- )
- def test_remove_volume():
-@@ -594,7 +594,7 @@ def test_remove_volume():
- 
- 
- @pytest.mark.skipif(
--    docker_mod.docker.version_info < (1, 5, 0),
-+    docker_mod._get_docker_py_versioninfo() < (1, 5, 0),
-     reason="docker module must be installed to run this test or is too old. >=1.5.0",
- )
- def test_inspect_volume():
 diff --git a/tests/unit/modules/test_zypperpkg.py b/tests/unit/modules/test_zypperpkg.py
-index 6e5ca88895f..bd67b16745c 100644
+index a6308ed0038..aefc00e46ea 100644
 --- a/tests/unit/modules/test_zypperpkg.py
 +++ b/tests/unit/modules/test_zypperpkg.py
-@@ -2602,6 +2602,7 @@ pattern() = package-c"""
+@@ -2606,6 +2606,7 @@ pattern() = package-c"""
              zypp_mock.assert_called_with(root=None, ignore_not_found=True)
              xml_mock.nolock.noraise.xml.call.assert_called_with("search", "emacs")
  
 +    @patch("salt.utils.files.is_fcntl_available", MagicMock(return_value=False))
-     def test_search_not_found(self):
-         """Test zypperpkg.search()"""
-         ret = {
+     def test_search_not_found_58551(self):
+         """
+         Regression test for issue #58551.
 diff --git a/tests/unit/utils/test_schema.py b/tests/unit/utils/test_schema.py
-index 113c6836e07..a531dd93111 100644
+index ebe3698978f..5343726e123 100644
 --- a/tests/unit/utils/test_schema.py
 +++ b/tests/unit/utils/test_schema.py
 @@ -531,7 +531,9 @@ class ConfigTestCase(TestCase):
@@ -477,7 +370,7 @@ index 113c6836e07..a531dd93111 100644
              )
 @@ -899,13 +901,20 @@ class ConfigTestCase(TestCase):
          except jsonschema.exceptions.ValidationError as exc:
-             self.fail("ValidationError raised: {}".format(exc))
+             self.fail(f"ValidationError raised: {exc}")
  
 -        with self.assertRaises(jsonschema.exceptions.ValidationError) as excinfo:
 +        if JSONSCHEMA_VERSION < Version("4.0.0"):
@@ -552,6 +445,5 @@ index 113c6836e07..a531dd93111 100644
      def test_item_name_override_class_attrname(self):
          class TestConf(schema.Schema):
 -- 
-2.44.0
-
+2.56.1
 

@@ -1,4 +1,4 @@
-From 32099b97c2fa549cb050d3ae618b5200c07328c8 Mon Sep 17 00:00:00 2001
+From 01ae605cb65758c0939c3e979404cb099ebce1f6 Mon Sep 17 00:00:00 2001
 From: Victor Zhestkov <vzhestkov@suse.com>
 Date: Fri, 21 Feb 2025 11:59:00 +0100
 Subject: [PATCH] Make `_auth` calls visible with master stats (#696)
@@ -9,49 +9,38 @@ Subject: [PATCH] Make `_auth` calls visible with master stats (#696)
 
 * test small fix
 ---
- salt/channel/server.py                    |  9 ++++--
- salt/master.py                            |  5 ++++
- tests/pytests/unit/channel/__init__.py    |  0
- tests/pytests/unit/channel/test_server.py | 34 +++++++++++++++++++++++
- tests/pytests/unit/test_master.py         | 25 +++++++++++++++++
- 5 files changed, 70 insertions(+), 3 deletions(-)
- create mode 100644 tests/pytests/unit/channel/__init__.py
- create mode 100644 tests/pytests/unit/channel/test_server.py
+ salt/channel/server.py                    |  8 +++--
+ salt/master.py                            |  5 +++
+ tests/pytests/unit/channel/test_server.py | 39 +++++++++++++++++++++++
+ tests/pytests/unit/test_master.py         | 25 +++++++++++++++
+ 4 files changed, 74 insertions(+), 3 deletions(-)
 
 diff --git a/salt/channel/server.py b/salt/channel/server.py
-index f1b6f701a9..59da3a2dc2 100644
+index ae77cc66800..1680c095aea 100644
 --- a/salt/channel/server.py
 +++ b/salt/channel/server.py
-@@ -9,6 +9,7 @@ import hashlib
- import logging
- import os
- import shutil
-+import time
- 
- import salt.crypt
- import salt.ext.tornado.gen
-@@ -149,9 +150,11 @@ class ReqServerChannel:
+@@ -192,9 +192,11 @@ class ReqServerChannel:
          # intercept the "_auth" commands, since the main daemon shouldn't know
          # anything about our key auth
          if payload["enc"] == "clear" and payload.get("load", {}).get("cmd") == "_auth":
 -            raise salt.ext.tornado.gen.Return(
--                self._auth(payload["load"], sign_messages)
+-                self._auth(payload["load"], sign_messages, version)
 -            )
 +            start = time.time()
-+            ret = self._auth(payload["load"], sign_messages)
++            ret = self._auth(payload["load"], sign_messages, version)
 +            if self.opts.get("master_stats", False):
 +                yield self.payload_handler({"cmd": "_auth", "_start": start})
 +            raise salt.ext.tornado.gen.Return(ret)
  
-         nonce = None
-         if version > 1:
+         if payload["enc"] == "aes":
+             nonce = None
 diff --git a/salt/master.py b/salt/master.py
-index 49cfb68860..c0cd9a366b 100644
+index 10f591fbeab..32dee7c6514 100644
 --- a/salt/master.py
 +++ b/salt/master.py
-@@ -1036,6 +1036,11 @@ class MWorker(salt.utils.process.SignalHandlingProcess):
- 
-         :param dict payload: The payload route to the appropriate handler
+@@ -1085,6 +1085,11 @@ class MWorker(salt.utils.process.SignalHandlingProcess):
+         The _handle_payload method is the key method used to figure out what
+         needs to be done with communication to the server
          """
 +        if payload.get("cmd") == "_auth":
 +            if self.opts["master_stats"]:
@@ -61,26 +50,40 @@ index 49cfb68860..c0cd9a366b 100644
          key = payload["enc"]
          load = payload["load"]
          if key == "aes":
-diff --git a/tests/pytests/unit/channel/__init__.py b/tests/pytests/unit/channel/__init__.py
-new file mode 100644
-index 0000000000..e69de29bb2
 diff --git a/tests/pytests/unit/channel/test_server.py b/tests/pytests/unit/channel/test_server.py
-new file mode 100644
-index 0000000000..3fa5d94bea
---- /dev/null
+index 2391ad899aa..e79563635ff 100644
+--- a/tests/pytests/unit/channel/test_server.py
 +++ b/tests/pytests/unit/channel/test_server.py
-@@ -0,0 +1,34 @@
+@@ -1,6 +1,7 @@
+ import ctypes
+ import multiprocessing
+ import uuid
 +import time
-+
-+import pytest
-+
-+import salt.channel.server as server
+ 
+ import pytest
+ 
+@@ -14,6 +15,8 @@ import salt.utils.files
+ import salt.utils.stringutils
+ from salt.master import SMaster
+ 
 +import salt.ext.tornado.gen
 +from tests.support.mock import MagicMock, patch
+ 
+ @pytest.fixture
+ def key_data():
+@@ -345,3 +348,39 @@ def test_handle_message_version_extraction(auth_master_opts):
+ # Note: The remaining security bypasses (token, TTL, ID mismatch, session keys)
+ # are already tested via the parametrized downgrade tests above and the
+ # functional tests. The key regression test is ensuring old versions are rejected.
 +
-+
-+def test__auth_cmd_stats_passing():
-+    req_server_channel = server.ReqServerChannel({"master_stats": True}, None)
++def test__auth_cmd_stats_passing(auth_master_opts):
++    opts = auth_master_opts.copy()
++    opts.update(
++        {
++            "master_stats": True,
++        }
++    )
++    req_server_channel = server.ReqServerChannel(opts, None)
 +
 +    fake_ret = {"enc": "clear", "load": b"FAKELOAD"}
 +
@@ -94,7 +97,11 @@ index 0000000000..3fa5d94bea
 +    with patch.object(req_server_channel, "_auth", _auth_mock):
 +        req_server_channel.payload_handler = MagicMock(return_value=future)
 +        req_server_channel.handle_message(
-+            {"enc": "clear", "load": {"cmd": "_auth", "id": "minion"}}
++            {
++                "enc": "clear",
++                "load": {"cmd": "_auth", "id": "minion"},
++                "version": opts["minimum_auth_version"],
++            }
 +        )
 +        cur_time = time.time()
 +        req_server_channel.payload_handler.assert_called_once()
@@ -105,13 +112,13 @@ index 0000000000..3fa5d94bea
 +        assert auth_call_duration >= 0.03
 +        assert auth_call_duration < 0.05
 diff --git a/tests/pytests/unit/test_master.py b/tests/pytests/unit/test_master.py
-index 679229066d..7fccb24d73 100644
+index 9be8e4e1558..462329b0c9e 100644
 --- a/tests/pytests/unit/test_master.py
 +++ b/tests/pytests/unit/test_master.py
-@@ -282,3 +282,28 @@ def test_syndic_return_cache_dir_creation_traversal(encrypted_requests):
-     )
-     assert not (cachedir / "syndics").exists()
-     assert not (cachedir / "mamajama").exists()
+@@ -841,3 +841,28 @@ def test_mworker_pass_context():
+                 loadler_pillars_mock.call_args_list[0][1].get("pack").get("__context__")
+                 == test_context
+             )
 +
 +
 +def test_collect__auth_to_master_stats():
@@ -138,5 +145,5 @@ index 679229066d..7fccb24d73 100644
 +        handle_aes_mock.assert_not_called()
 +        handle_clear_mock.assert_not_called()
 -- 
-2.48.1
+2.56.1
 

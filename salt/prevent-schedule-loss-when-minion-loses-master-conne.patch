@@ -1,21 +1,21 @@
-From 90592151c20d20b49d5d3934d6a770ff4db5e906 Mon Sep 17 00:00:00 2001
+From 728186664b53d72732ad189cabe46112dc0b295e Mon Sep 17 00:00:00 2001
 From: Marek Czernek <marek.czernek@suse.com>
 Date: Tue, 27 Oct 2026 10:33:11 +0100
-Subject: [PATCH] Prevent schedule loss when minion loses master connection
- (#789)
+Subject: [PATCH] Prevent schedule loss when minion loses master
+ connection (#789)
 
 ---
  salt/minion.py                    |  2 -
- tests/pytests/unit/test_minion.py | 85 +++++++++++++++++++++++++++++++
- 2 files changed, 85 insertions(+), 2 deletions(-)
+ tests/pytests/unit/test_minion.py | 89 ++++++++++++++++++++++++++++++-
+ 2 files changed, 88 insertions(+), 3 deletions(-)
 
 diff --git a/salt/minion.py b/salt/minion.py
-index 805e893341..731f02c48e 100644
+index f118979e98f..68cff762a59 100644
 --- a/salt/minion.py
 +++ b/salt/minion.py
-@@ -2809,8 +2809,6 @@ class Minion(MinionBase):
-                         self.opts, io_loop=self.io_loop
+@@ -4183,8 +4183,6 @@ class Minion(MinionBase):
                      )
+                     yield self.req_channel.connect()
  
 -                    # put the current schedule into the new loaders
 -                    self.opts["schedule"] = self.schedule.option("schedule")
@@ -23,25 +23,27 @@ index 805e893341..731f02c48e 100644
                          self.functions,
                          self.returners,
 diff --git a/tests/pytests/unit/test_minion.py b/tests/pytests/unit/test_minion.py
-index 2f2faa741d..da9eb32f7a 100644
+index 56010d7ce90..c0b532c007b 100644
 --- a/tests/pytests/unit/test_minion.py
 +++ b/tests/pytests/unit/test_minion.py
-@@ -8,12 +8,14 @@ import tornado
- import tornado.gen
- import tornado.testing
- import salt.minion
-+import salt.payload
- import salt.syspaths
- import salt.utils.crypt
- import salt.utils.event as event
- import salt.utils.jid
+@@ -22,6 +22,7 @@ import salt.utils.jid
  import salt.utils.platform
  import salt.utils.process
+ import salt.utils.state
 +import salt.utils.stringutils
  from salt._compat import ipaddress
- from salt.exceptions import SaltClientError, SaltMasterUnresolvableError, SaltSystemExit
- from tests.support.mock import MagicMock, patch
-@@ -752,6 +754,89 @@ def test_minion_manage_schedule(minion_opts):
+ from salt.exceptions import (
+     SaltClientError,
+@@ -29,7 +30,7 @@ from salt.exceptions import (
+     SaltReqTimeoutError,
+     SaltSystemExit,
+ )
+-from tests.support.mock import MagicMock, patch
++from tests.support.mock import AsyncMock, MagicMock, patch
+ 
+ log = logging.getLogger(__name__)
+ 
+@@ -1151,6 +1152,92 @@ def test_minion_manage_schedule(minion_opts):
                  del minion
  
  
@@ -109,12 +111,15 @@ index 2f2faa741d..da9eb32f7a 100644
 +                mock_load_modules = MagicMock(
 +                    return_value=(mock_functions, {}, {}, {})
 +                )
++                mock_req_channel = MagicMock()
++                mock_req_channel.connect = AsyncMock()
 +                with patch.object(minion, "eval_master", mock_eval_master), patch(
-+                    "salt.channel.client.AsyncReqChannel.factory", MagicMock()
++                    "salt.channel.client.AsyncReqChannel.factory",
++                    MagicMock(return_value=mock_req_channel),
 +                ), patch.object(
 +                    minion, "_load_modules", mock_load_modules
 +                ), patch.object(
-+                    minion, "_fire_master_minion_start", MagicMock()
++                    minion, "_fire_master_minion_start", AsyncMock()
 +                ):
 +                    io_loop.run_sync(lambda: minion.handle_event(package))
 +
@@ -132,5 +137,5 @@ index 2f2faa741d..da9eb32f7a 100644
      """
      Tests that the manage_beacons will call the add function, adding
 -- 
-2.56.0
+2.56.1
 

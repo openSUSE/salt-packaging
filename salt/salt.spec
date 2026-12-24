@@ -1,7 +1,7 @@
 #
 # spec file for package salt
 #
-# Copyright (c) 2024 SUSE LLC
+# Copyright (c) 2026 SUSE LLC
 #
 # All modifications and additions to the file contributed by third parties
 # remain the property of their copyright owners, unless otherwise agreed
@@ -87,7 +87,7 @@ print(rpm.expand(args .. "\\n"))\
 }
 %endif
 Name:           salt%{psuffix}
-Version:        3006.0
+Version:        3006.31
 Release:        0
 Summary:        A parallel remote execution system
 License:        Apache-2.0
@@ -110,24 +110,20 @@ Patch1:         run-salt-master-as-dedicated-salt-user.patch
 Patch2:         run-salt-api-as-user-salt-bsc-1064520.patch
 # PATCH-FIX_OPENSUSE https://github.com/openSUSE/salt/commit/c44b897eb1305c6b9c341fc16f729d2293ab24e4
 Patch3:         activate-all-beacons-sources-config-pillar-grains.patch
-# PATCH-FIX_OPENSUSE https://github.com/openSUSE/salt/commit/3c83bab3da101223c99af1f9ee2f3bf5e97be3f8
-Patch4:         avoid-excessive-syslogging-by-watchdog-cronjob-58.patch
-# PATCH-FIX_OPENSUSE https://github.com/openSUSE/salt/commit/1b9a160f578cf446f5ae622a450d23022e7e3ca5
-Patch5:         fix-bsc-1065792.patch
 # PATCH-FIX_OPENSUSE https://github.com/openSUSE/salt/commit/fec7f65b4debede8cf0eef335182fce2206e200d
-Patch6:         enable-passing-a-unix_socket-for-mysql-returners-bsc.patch
+Patch4:         enable-passing-a-unix_socket-for-mysql-returners-bsc.patch
 # PATCH-FIX_OPENSUSE https://github.com/openSUSE/salt/pull/90
-Patch7:         add-environment-variable-to-know-if-yum-is-invoked-f.patch
+Patch5:         add-environment-variable-to-know-if-yum-is-invoked-f.patch
 
 #### SUSE CAPABILITIES - unified ####
 # PATCH_FIX_OPENSUSE https://github.com/openSUSE/salt/commit/713ccfdc5c6733495d3ce7f26a8cfeddb8e9e9c4
 # PATCH_FIX_OPENSUSE https://github.com/openSUSE/salt/commit/b713d0b3031faadc17cd9cf09977ccc19e50bef7
-Patch8:         add-custom-suse-capabilities-as-grains.patch
 ###########
+Patch6:         add-custom-suse-capabilities-as-grains.patch
 
 #### SUSE SLES-ES SUPPORT ####
 # PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/57166
-Patch9:         fix-for-suse-expanded-support-detection.patch
+Patch7:         fix-for-suse-expanded-support-detection.patch
 ############
 
 #### ADLER - unified ####
@@ -135,24 +131,16 @@ Patch9:         fix-for-suse-expanded-support-detection.patch
 # (closed upstream in favor of different solution - might affect server_id)
 # PATCH-FIX_OPENSUSE https://github.com/openSUSE/salt/pull/159
 # PATCH-FIX_OPENSUSE https://github.com/openSUSE/salt/commit/73e357d7eee19a73cade22becb30d9689cae27ba
-Patch10:        use-adler32-algorithm-to-compute-string-checksums.patch
+Patch8:         use-adler32-algorithm-to-compute-string-checksums.patch
 ###########
 
 #### X509 - unified ####
 # PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/56819
-Patch11:        x509-fixes-111.patch
-###########
-
-# PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/58054
-Patch12:        do-not-load-pip-state-if-there-is-no-3rd-party-depen.patch
-
-#### SALT SUPPORT - unified ####
-# PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/57054
-Patch13:        early-feature-support-config.patch
+Patch9:         x509-fixes-111.patch
 ###########
 
 # PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/57071
-Patch14:        make-aptpkg.list_repos-compatible-on-enabled-disable.patch
+Patch10:        make-aptpkg.list_repos-compatible-on-enabled-disable.patch
 
 ### DEBIAN INFO_INSTALLED - unified ###
 # PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/50453
@@ -160,19 +148,17 @@ Patch14:        make-aptpkg.list_repos-compatible-on-enabled-disable.patch
 # PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/50453
 #                     https://github.com/saltstack/salt/commit/e20362f6f053eaa4144583604e6aac3d62838419
 # Can be dropped one pull/50453 is in released version.
-Patch15:        debian-info_installed-compatibility-50453.patch
+Patch11:        debian-info_installed-compatibility-50453.patch
 ###########
 
 # PATCH_FIX_OPENSUSE https://github.com/openSUSE/salt/pull/116 (missing upstream PR to master)
-Patch16:        return-the-expected-powerpc-os-arch-bsc-1117995.patch
-# PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/51119 (master PR not yet created)
-Patch17:        fix-issue-2068-test.patch
+Patch12:        return-the-expected-powerpc-os-arch-bsc-1117995.patch
 # PATCH_FIX_OPENSUSE Temporary fix allowing "id_" and "force" params while upstrem figures it out
-Patch18:        temporary-fix-extend-the-whitelist-of-allowed-comman.patch
+Patch13:        temporary-fix-extend-the-whitelist-of-allowed-comman.patch
 
 ### FQDNS ####
 # PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/51384 (master PR not yet created)
-Patch19:        include-aliases-in-the-fqdns-grains.patch
+Patch14:        include-aliases-in-the-fqdns-grains.patch
 ###########
 
 #### BATCH ASYNC - unified #####
@@ -195,215 +181,151 @@ Patch19:        include-aliases-in-the-fqdns-grains.patch
 # PATCH_FIX_OPENSUSE https://github.com/openSUSE/salt/commit/b4c401cfe6031b61e27f7795bfa1aca6e8341e52
 # PATCH-FIX_OPENSUSE https://github.com/openSUSE/salt/pull/320
 # PATCH_FIX_OPENSUSE https://github.com/openSUSE/salt/commit/25b4e3ea983b2606b2fb3d3c0e42f9840208bf84 (cleanup local code)
-Patch20:        async-batch-implementation.patch
+# PATCH-FIX_OPENSUSE https://github.com/openSUSE/salt/pull/228 (missing upstream PR)
+# PATCH-FIX_OPENSUSE https://github.com/openSUSE/salt/commit/da936daeebd701e147707ad814c07bfc259d4be (not yet upstream PR)
+# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/482
+# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/592
+# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/594
+# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/640
+# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/60269 (the latest one for upstream master)
+Patch15:        async-batch-implementation.patch
 ###########
 
 # PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/52743
-Patch21:        switch-firewalld-state-to-use-change_interface.patch
+Patch16:        switch-firewalld-state-to-use-change_interface.patch
 
 ### STANDALONE FORMULA CONFIGURATION ###
-# PATCH-FIX_OPENSUSE https://github.com/openSUSE/salt/commit/8ad65d6fa39edc7fc1967e2df1f3db0aa7df4d11
-Patch22:        add-standalone-configuration-file-for-enabling-packa.patch
+Patch17:        add-standalone-configuration-file-for-enabling-packa.patch
 #############
 
 # PATCH-FIX_OPENSUSE https://github.com/openSUSE/salt/pull/177
 # (deviation from upstream - we should probably port this)
-Patch23:        restore-default-behaviour-of-pkg-list-return.patch
+Patch18:        restore-default-behaviour-of-pkg-list-return.patch
 # PATCH_FIX_OPENSUSE https://github.com/openSUSE/salt/pull/186 (missing upstream PR to master)
-Patch24:        read-repo-info-without-using-interpolation-bsc-11356.patch
-# PATCH_FIX_OPENSUSE https://github.com/openSUSE/salt/pull/191 (missing upstream PR to master)
-Patch25:        let-salt-ssh-use-platform-python-binary-in-rhel8-191.patch
+Patch19:        read-repo-info-without-using-interpolation-bsc-11356.patch
 # PATCH-FIX_OPENSUSE https://github.com/openSUSE/salt/commit/a18ac47b75550bd55f4ca91dc221ed408881984c
-Patch26:        make-setup.py-script-to-not-require-setuptools-9.1.patch
-# PATCH-FIX_OPENSUSE https://github.com/openSUSE/salt/pull/228 (missing upstream PR)
-# PATCH-FIX_OPENSUSE https://github.com/openSUSE/salt/commit/da936daeebd701e147707ad814c07bfc259d4be (not yet upstream PR)
-Patch27:        add-publish_batch-to-clearfuncs-exposed-methods.patch
+Patch20:        make-setup.py-script-to-not-require-setuptools-9.1.patch
 # PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/57779
-Patch28:        info_installed-works-without-status-attr-now.patch
-# PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/58552
-Patch29:        zypperpkg-ignore-retcode-104-for-search-bsc-1176697-.patch
+Patch21:        info_installed-works-without-status-attr-now.patch
 
 # PATCH-FIX_OPENSUSE https://github.com/openSUSE/salt/pull/275 (missing upstream PR)
-Patch30:        bsc-1176024-fix-file-directory-user-and-group-owners.patch
+# PATCH-FIX_OPENSUSE https://github.com/openSUSE/salt/pull/298 (missing upstream PR)
+Patch22:        bsc-1176024-fix-file-directory-user-and-group-owners.patch
 
 #### NO VENDOR CHANGE ####
-# PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/60421
-Patch31:        allow-vendor-change-option-with-zypper.patch
+Patch23:        allow-vendor-change-option-with-zypper.patch
 ###########
 
 # PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/58784
-Patch32:        add-migrated-state-and-gpg-key-management-functions-.patch
+Patch24:        add-migrated-state-and-gpg-key-management-functions-.patch
 
 ### BEACON CONFIG ###
 # PATCH-FIX_OPENSUSE https://github.com/openSUSE/salt/commit/5ea2f10b15684dd417bad858642faafc92cd382
 # (revert https://github.com/saltstack/salt/pull/58655)
-Patch33:        revert-fixing-a-use-case-when-multiple-inotify-beaco.patch
+Patch25:        revert-fixing-a-use-case-when-multiple-inotify-beaco.patch
 ###########
-
-# PATCH-FIX_OPENSUSE https://github.com/openSUSE/salt/pull/298 (missing upstream PR)
-Patch34:        fix-salt.utils.stringutils.to_str-calls-to-make-it-w.patch
-
-# PATCH-FIX_OPENSUSE https://github.com/openSUSE/salt/pull/307 (missing upstream PR)
-Patch35:        add-sleep-on-exception-handling-on-minion-connection.patch
 
 ### SALT-SSH PROCESSING TARGETS ###
 # PATCH-FIX_OPENSUSE https://github.com/openSUSE/salt/pull/336 (missing upstream PR)
 # PATCH-FIX_OPENSUSE https://github.com/openSUSE/salt/pull/353 (missing upstream PR)
-Patch36:        update-target-fix-for-salt-ssh-to-process-targets-li.patch
+Patch26:        update-target-fix-for-salt-ssh-to-process-targets-li.patch
 ############
 
 # PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/58503
-Patch37:        fix-missing-minion-returns-in-batch-mode-360.patch
+Patch27:        fix-missing-minion-returns-in-batch-mode-360.patch
 
 #### OPENSCAP ENHANCE ####
 # PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/59756
-Patch38:        enhance-openscap-module-add-xccdf_eval-call-386.patch
+Patch28:        enhance-openscap-module-add-xccdf_eval-call-386.patch
 ###############
 
 # PATCH-FIX_OPENSUSE https://github.com/openSUSE/salt/pull/413 (missing upstream PR)
-Patch39:        don-t-use-shell-sbin-nologin-in-requisites.patch
+Patch29:        don-t-use-shell-sbin-nologin-in-requisites.patch
 # PATCH-FIX_OPENSUSE https://github.com/openSUSE/salt/pull/432 (missing upstream PR)
-Patch40:        fix-traceback.print_exc-calls-for-test_pip_state-432.patch
+Patch30:        fix-traceback.print_exc-calls-for-test_pip_state-432.patch
 # PATCH-FIX_OPENSUSE https://github.com/openSUSE/salt/pull/415 (missing upstream PR)
-Patch41:        prevent-pkg-plugins-errors-on-missing-cookie-path-bs.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/61180
-Patch42:        dnfnotify-pkgset-plugin-implementation-3002.2-450.patch
 # PATCH-FIX_OPENSUSE https://github.com/openSUSE/salt/pull/456 (missing upstream PR)
-Patch43:        fix-the-regression-for-yumnotify-plugin-456.patch
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/482
-Patch44:        drop-serial-from-event.unpack-in-cli.batch_async.patch
+Patch31:        prevent-pkg-plugins-errors-on-missing-cookie-path-bs.patch
+# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/61180
+Patch32:        dnfnotify-pkgset-plugin-implementation-3002.2-450.patch
 
 ### SALT-SSH WITH SALT BUNDLE ###
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/61715 (ssh_pre_flight_args)
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/493
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/497
-Patch45:        add-salt-ssh-support-with-venv-salt-minion-3004-493.patch
-Patch46:        prevent-shell-injection-via-pre_flight_script_args-4.patch
+# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/506
+# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/534
+# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/commit/c6be36eeea49ee0d0641da272087305f79c32c99 (not yet upstream)
+Patch33:        add-salt-ssh-support-with-venv-salt-minion-3004-493.patch
 ###############
 
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/501
-Patch47:        fix-salt-ssh-opts-poisoning-bsc-1197637-3004-501.patch
+Patch34:        fix-salt-ssh-opts-poisoning-bsc-1197637-3004-501.patch
 
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/505
-Patch48:        prevent-affection-of-ssh.opts-with-lazyloader-bsc-11.patch
-
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/506
-Patch49:        fix-regression-with-depending-client.ssh-on-psutil-b.patch
+Patch35:        prevent-affection-of-ssh.opts-with-lazyloader-bsc-11.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/62109
-Patch50:        use-salt-bundle-in-dockermod.patch
+Patch36:        use-salt-bundle-in-dockermod.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/61984
-Patch51:        save-log-to-logfile-with-docker.build.patch
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/534
-Patch52:        fix-ownership-of-salt-thin-directory-when-using-the-.patch
+Patch37:        save-log-to-logfile-with-docker.build.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/62209
-Patch53:        add-support-for-gpgautoimport-539.patch
+Patch38:        add-support-for-gpgautoimport-539.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/62519
-Patch54:        change-the-delimeters-to-prevent-possible-tracebacks.patch
+Patch39:        change-the-delimeters-to-prevent-possible-tracebacks.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/62898
-Patch55:        pass-the-context-to-pillar-ext-modules.patch
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/commit/c6be36eeea49ee0d0641da272087305f79c32c99 (not yet upstream)
-# Fix problem caused by: https://github.com/openSUSE/salt/pull/493 (Patch47) affecting only 3005.1.
-Patch56:        use-rlock-to-avoid-deadlocks-in-salt-ssh.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/61064
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/commit/5e3ff4d662321c237ddd5b2c5c83f35a84af594c (not PR to master yet)
-Patch57:        fixes-for-python-3.10-502.patch
+Patch40:        pass-the-context-to-pillar-ext-modules.patch
 # PATCH-FIX-OPENSUSE: https://github.com/openSUSE/salt/pull/571
-Patch58:        control-the-collection-of-lvm-grains-via-config.patch
+Patch41:        control-the-collection-of-lvm-grains-via-config.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/63460
-Patch59:        3005.1-implement-zypper-removeptf-573.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/63460
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/578
-Patch60:        skip-package-names-without-colon-bsc-1208691-578.patch
+Patch42:        3005.1-implement-zypper-removeptf-573.patch
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/commit/c0fae09e5a4f6997a60007d970c7c6a5614d9102
-Patch61:        fix-version-detection-and-avoid-building-and-testing.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/64113
-Patch62:        make-sure-the-file-client-is-destroyed-upon-used.patch
+Patch43:        fix-version-detection-and-avoid-building-and-testing.patch
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/581
-Patch63:        avoid-conflicts-with-dependencies-versions-bsc-12116.patch
+Patch44:        avoid-conflicts-with-dependencies-versions-bsc-12116.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/64369
-Patch64:        define-__virtualname__-for-transactional_update-modu.patch
+Patch45:        define-__virtualname__-for-transactional_update-modu.patch
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/587
-Patch65:        make-master_tops-compatible-with-salt-3000-and-older.patch
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/583
-Patch66:        tornado-fix-an-open-redirect-in-staticfilehandler-cv.patch
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/580
-Patch67:        fix-some-issues-detected-in-salt-support-cli-module-.patch
+Patch46:        make-master_tops-compatible-with-salt-3000-and-older.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/64510
-Patch68:        3006.0-prevent-_pygit2.giterror-error-loading-known_.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/64300
-Patch69:        fix-utf8-handling-in-pass-renderer-and-make-it-more-.patch
+Patch47:        3006.0-prevent-_pygit2.giterror-error-loading-known_.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/63403
-Patch70:        zypper-pkgrepo-alreadyconfigured-585.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/64530
-Patch71:        fix-the-regression-of-user.present-state-when-group-.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/64179
-Patch72:        fix-regression-multiple-values-for-keyword-argument-.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/64554
-Patch73:        mark-salt-3006-as-released-586.patch
+Patch48:        zypper-pkgrepo-alreadyconfigured-585.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/64599
-Patch74:        prevent-possible-exceptions-on-salt.utils.user.get_g.patch
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/592
-Patch75:        fix-tests-to-make-them-running-with-salt-testsuite.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/commit/f82860b8ad3ee786762fa02fa1a6eaf6e24dc8d4
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/65020
-Patch76:        do-not-fail-on-bad-message-pack-message-bsc-1213441-.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/64510 (dropped at patch 91)
-Patch77:        make-sure-configured-user-is-properly-set-by-salt-bs.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/64959
-Patch78:        fixed-gitfs-cachedir_basename-to-avoid-hash-collisio.patch
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/600
-Patch79:        revert-usage-of-long-running-req-channel-bsc-1213960.patch
+Patch49:        prevent-possible-exceptions-on-salt.utils.user.get_g.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/65238
-Patch80:        write-salt-version-before-building-when-using-with-s.patch
+Patch50:        write-salt-version-before-building-when-using-with-s.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/65036
-Patch81:        fix-calculation-of-sls-context-vars-when-trailing-do.patch
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/594
-Patch82:        implement-the-calling-for-batch-async-from-the-salt-.patch
+Patch51:        fix-calculation-of-sls-context-vars-when-trailing-do.patch
 # PATCH-FIX_UPSTREAM: https://github.com/tornadoweb/tornado/pull/2277
-Patch83:        only-call-native_str-on-curl_debug-message-in-tornad.patch
+Patch52:        only-call-native_str-on-curl_debug-message-in-tornad.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/65204
-Patch84:        use-salt-call-from-salt-bundle-with-transactional_up.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/65181
-Patch85:        improve-salt.utils.json.find_json-bsc-1213293.patch
+Patch53:        use-salt-call-from-salt-bundle-with-transactional_up.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/65266
-Patch86:        fix-optimization_order-opt-to-prevent-test-fails.patch
-# PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/65232
-Patch87:        allow-all-primitive-grain-types-for-autosign_grains-.patch
-# PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/65482
-Patch88:        fix-cve-2023-34049-bsc-1215157.patch
-# PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/65017
-# PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/65136
-Patch89:        fix-gitfs-__env__-and-improve-cache-cleaning-bsc-119.patch
-# PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/65435
-Patch90:        dereference-symlinks-to-set-proper-__cli-opt-bsc-121.patch
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/614 (revert patch 77)
-Patch91:        revert-make-sure-configured-user-is-properly-set-by-.patch
-# PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/65488
-Patch92:        enable-keepalive-probes-for-salt-ssh-executions-bsc-.patch
-# PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/65644
-Patch93:        prefer-unittest.mock-for-python-versions-that-are-su.patch
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/620
-Patch94:        fix-the-aptpkg.py-unit-test-failure.patch
+Patch54:        fix-optimization_order-opt-to-prevent-test-fails.patch
 # PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/65092
-Patch95:        update-__pillar__-during-pillar_refresh.patch
-# PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/65969
-Patch96:        fix-cve-2024-22231-and-cve-2024-22232-bsc-1219430-bs.patch
-# PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/65009
-Patch97:        fixed-keyerror-in-logs-when-running-a-state-that-fai.patch
+Patch59:        update-__pillar__-during-pillar_refresh.patch
+# PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/65232
+Patch55:        allow-all-primitive-grain-types-for-autosign_grains-.patch
+# PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/65435
+Patch56:        dereference-symlinks-to-set-proper-__cli-opt-bsc-121.patch
+# PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/65488
+Patch57:        enable-keepalive-probes-for-salt-ssh-executions-bsc-.patch
+# PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/65644
+Patch58:        prefer-unittest.mock-for-python-versions-that-are-su.patch
 # PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/65562
-Patch98:        improve-pip-target-override-condition-with-venv_pip_.patch
+Patch60:        improve-pip-target-override-condition-with-venv_pip_.patch
 # PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/65819
-Patch99:        allow-kwargs-for-fileserver-roots-update-bsc-1218482.patch
+Patch61:        allow-kwargs-for-fileserver-roots-update-bsc-1218482.patch
 # PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/66048
-Patch100:       discover-both-.yml-and-.yaml-playbooks-bsc-1211888.patch
+Patch62:        discover-both-.yml-and-.yaml-playbooks-bsc-1211888.patch
 # PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/66130
-Patch101:       fix-problematic-tests-and-allow-smooth-tests-executi.patch
+Patch63:        fix-problematic-tests-and-allow-smooth-tests-executi.patch
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/628
-Patch102:       make-importing-seco.range-thread-safe-bsc-1211649.patch
+Patch64:        make-importing-seco.range-thread-safe-bsc-1211649.patch
 # PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/66130
-Patch103:       fix-tests-failures-and-errors-when-detected-on-vm-ex.patch
-# PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/66234 (modified at Patch106)
-Patch104:       decode-oscap-byte-stream-to-string-bsc-1219001.patch
+Patch65:        fix-tests-failures-and-errors-when-detected-on-vm-ex.patch
+# PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/66234
+Patch66:        decode-oscap-byte-stream-to-string-bsc-1219001.patch
 ### Commits to make Salt compatible with Python 3.11 (and 3.6)
 # PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/commit/d92b5423464f93da6e3feb47d05a9acef8da75f9
 # PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/commit/60b36489225f958772b6a2f99d8fe6ae33ee9d73
@@ -412,338 +334,207 @@ Patch104:       decode-oscap-byte-stream-to-string-bsc-1219001.patch
 # PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/commit/2688c86f45eea9f8a6b916fcdf8eb94b3f5e185b
 # PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/commit/a1873a1d6d50d1769ddef528d7442e38aba9de23
 # PATCH-FIX_OPENSUSE https://github.com/openSUSE/salt/commit/c7ecccb0a080ca9cca097f760ef0992ab34f82df
-Patch105:       fix-salt-warnings-and-testuite-for-python-3.11-635.patch
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/639
-Patch106:       switch-oscap-encoding-to-utf-8-639.patch
-# PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/65982
-Patch107:       remove-unused-import-causing-delays-on-starting-salt.patch
-# PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/66024
-Patch108:       make-logging-calls-lighter.patch
+Patch67:        fix-salt-warnings-and-testuite-for-python-3.11-635.patch
 # PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/66034
-Patch109:       improve-broken-events-catching-and-reporting.patch
+Patch68:        improve-broken-events-catching-and-reporting.patch
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/633
-Patch110:       make-salt-master-self-recoverable-on-killing-eventpu.patch
-# PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/66158
-Patch111:       make-reactor-engine-less-blocking-the-eventpublisher.patch
+Patch69:        make-salt-master-self-recoverable-on-killing-eventpu.patch
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/638
-Patch112:       prevent-possible-exception-in-tornado.concurrent.fut.patch
+Patch70:        prevent-possible-exception-in-tornado.concurrent.fut.patch
 # PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/66455
-Patch113:       remove-redundant-_file_find-call-to-the-master.patch
+Patch71:        remove-redundant-_file_find-call-to-the-master.patch
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/646
-Patch114:       skip-tests-for-unsupported-algorithm-on-old-openssl-.patch
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/652
-Patch115:       add-missing-contextvars-dependency-in-salt.version.patch
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/640
-Patch116:       prevent-oom-with-high-amount-of-batch-async-calls-bs.patch
-# PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/65983
-Patch117:       do-not-call-the-async-wrapper-calls-with-the-separat.patch
-# PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/66494
-Patch118:       speed-up-salt.matcher.confirm_top-by-using-__context.patch
-# PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/66593
-Patch119:       several-fixes-for-tests-to-avoid-errors-and-failures.patch
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/656
-Patch120:       provide-systemd-timer-unit.patch
-# PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/66630
-Patch121:       skip-certain-tests-if-necessary-and-mark-some-flaky-.patch
-# PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/66647
-Patch122:       fix-status.diskusage-and-exclude-some-tests-to-run-w.patch
-# PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/65077
-Patch123:       fix-user.list_groups-omits-remote-groups.patch
-# PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/66695
-Patch124:       some-more-small-tests-fixes-enhancements-661.patch
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/666
-Patch125:       test_vultrpy-adjust-test-expectation-to-prevent-fail.patch
-# PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/66698
-Patch126:       firewalld-normalize-new-rich-rules-before-comparing-.patch
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/669
-Patch127:       skip-more-tests-related-to-old-openssl-algorithms.patch
+# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/682
+# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/684
+Patch72:        skip-tests-for-unsupported-algorithm-on-old-openssl-.patch
+# PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/66494
+Patch73:        speed-up-salt.matcher.confirm_top-by-using-__context.patch
+# PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/66593
+Patch74:        several-fixes-for-tests-to-avoid-errors-and-failures.patch
+# PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/66630
+Patch75:        skip-certain-tests-if-necessary-and-mark-some-flaky-.patch
+# PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/66647
+Patch76:        fix-status.diskusage-and-exclude-some-tests-to-run-w.patch
+# PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/66695
+Patch77:        some-more-small-tests-fixes-enhancements-661.patch
+# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/666
+Patch78:        test_vultrpy-adjust-test-expectation-to-prevent-fail.patch
+# PATCH-FIX_UPSTREAM https://github.com/saltstack/salt/pull/66698
+Patch79:        firewalld-normalize-new-rich-rules-before-comparing-.patch
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/662
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/66730
-Patch128:       make-tests-compatible-with-venv-bundle.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/66743
-Patch129:       replace-use-of-pygit2-deprecated-and-removed-1.15.0-.patch
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/671
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/64173
-Patch130:       join-masters-if-it-is-a-list-671.patch
+Patch80:        make-tests-compatible-with-venv-bundle.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/66509
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/commit/0c3ebc0795f9c2adec90118281343cae3070e0f6
-Patch131:       remove-redundant-run_func-from-salt.master.mworker._.patch
+Patch81:        remove-redundant-run_func-from-salt.master.mworker._.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/66818
-Patch132:       improve-error-handling-with-different-openssl-versio.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/66856
-Patch133:       avoid-crash-on-wrong-output-of-systemctl-version-bsc.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/66861
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/675
-Patch134:       fix-test_system-flaky-setup_teardown-fn.patch
+Patch82:        improve-error-handling-with-different-openssl-versio.patch
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/676
-Patch135:       fix-test_debian-to-work-in-our-infrastructure-676.patch
+Patch83:        fix-test_debian-to-work-in-our-infrastructure-676.patch
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/677
-Patch136:       fix-deprecated-code-677.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/66780
-Patch137:       fix-the-selinux-context-for-salt-minion-service-bsc-.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/66510
-Patch138:       prevent-using-syncwrapper-with-no-reason.patch
+Patch84:        fix-deprecated-code-677.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/66742
-Patch139:       use-cachedir-for-extension_modules-in-salt-call-bsc-.patch
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/680
-Patch140:       revert-the-change-making-reactor-less-blocking-bsc-1.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/66649
-Patch141:       allow-namedloadercontexts-to-be-returned-from-loader.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/commit/d54407ba6dc664e5e5f3f613e27ae24f828c9648
-Patch142:       avoid-explicit-reading-of-etc-salt-minion-bsc-122035.patch
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/682
-Patch143:       fix-x509-test-fails-on-old-openssl-systems-682.patch
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/684
-Patch144:       fix-x509-private-key-tests-and-test_suse-on-sle12-68.patch
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/685
-Patch145:       enhance-cleanup-mechanism-after-salt-bundle-upgrade-.patch
+Patch85:        use-cachedir-for-extension_modules-in-salt-call-bsc-.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/commit/9683260d61668da8559ecde6caf63a52fedd8790
-Patch146:       handle-logger-flushing-already-closed-file-686.patch
+Patch86:        handle-logger-flushing-already-closed-file-686.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/66422
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/66757
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/66760
-Patch147:       make-minion-reconnecting-on-changing-master-ip-bsc-1.patch
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/690
-Patch148:       revert-setting-selinux-context-for-minion-service-bs.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/66899
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/698
-Patch149:       fix-issues-that-break-salt-in-python-3.12-and-3.13-6.patch
+Patch87:        make-minion-reconnecting-on-changing-master-ip-bsc-1.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/67181
-Patch150:       fix-virtual-grains-for-vms-running-on-nutanix-ahv-bs.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/67023
-Patch151:       enhance-find_json-garbage-filtering-bsc-1231605-688.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/67105
-Patch152:       update-for-deprecation-of-hex-in-pygit2-1.15.0-and-a.patch
+Patch88:        fix-virtual-grains-for-vms-running-on-nutanix-ahv-bs.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/67186
-Patch153:       fix-failed-to-stat-root-.gitconfig-issue-on-gitfs-bs.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/commit/58f448405b7f46505b2047ecda72abb42b6df9d1
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/commit/79d4ff772a162b5b8e602e3437c13b90a25bc190
-Patch154:       fix-tests-failures-after-repo.saltproject.io-depreca.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/60269
-Patch155:       backport-batch-async-fixes-and-improvements-701.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/commit/560ab52ccf94c7974d5a418dfbba7409e0493066
-Patch156:       fixed-file-client-private-attribute-reference-on-sal.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/67734
-Patch157:       set-virtual-grain-in-podman-systemd-container-703.patch
+Patch89:        fix-failed-to-stat-root-.gitconfig-issue-on-gitfs-bs.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/67066
-Patch158:       repair-fstab_present-test-mode-702.patch
+Patch90:        repair-fstab_present-test-mode-702.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/67746
-Patch159:       make-_auth-calls-visible-with-master-stats-696.patch
+Patch91:        make-_auth-calls-visible-with-master-stats-696.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/65843
-Patch160:       repair-virt_query-outputter-655.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/67754
-Patch161:       remove-password-from-shell-after-functional-text-mat.patch
+Patch92:        repair-virt_query-outputter-655.patch
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/692
-Patch162:       add-deb822-apt-source-format-support-692.patch
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/678
-Patch163:       remove-deprecated-code-from-x509.certificate_managed.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/67782
-Patch164:       make-x509-module-compatible-with-m2crypto-0.44.0.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/67776
-Patch165:       implement-multiple-inventory-for-ansible.targets.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/67797
-Patch166:       ensure-the-correct-crypt-module-is-loaded.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/67796
-Patch167:       detect-openeuler-as-redhat-family-os.patch
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/710
-Patch168:       fix-deb822-nonetype-object-has-no-attribute-split-71.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/67933
-Patch169:       fix-refresh-of-osrelease-and-related-grains-on-pytho.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/commit/86245dc12c0705b5579a15dcb70724244e574d73
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/715
-Patch170:       fix-debian-tests-715.patch
+# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/67956
+Patch93:        add-deb822-apt-source-format-support-692.patch
+# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/678
+Patch94:        remove-deprecated-code-from-x509.certificate_managed.patch
+# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/67782
+Patch95:        make-x509-module-compatible-with-m2crypto-0.44.0.patch
+# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/67776
+Patch96:        implement-multiple-inventory-for-ansible.targets.patch
+# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/67797
+Patch97:        ensure-the-correct-crypt-module-is-loaded.patch
+# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/67796
+Patch98:        detect-openeuler-as-redhat-family-os.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/commit/790304df995ad2415bf550cc8489230360da1bd7
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/716
-Patch171:       fix-ubuntu-24.04-specific-failures-716.patch
-# PATCH-FIX_UPSTREAM: https://github.com/tornadoweb/tornado/commit/b39b892bf78fe8fea01dd45199aa88307e7162f3
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/718
-Patch172:       fix-of-cve-2025-47287-bsc-1243268-718.patch
+Patch99:        fix-of-cve-2025-47287-bsc-1243268-718.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/68047
-Patch173:       add-subsystem-filter-to-udev.exportdb-bsc-1236621-71.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/compare/v3006.11..v3006.12
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/68083
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/68084
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/68085
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/68089
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/commit/0519a4cc6b6aac58e5358037ae61436e30b07c17
-Patch174:       several-fixes-for-security-issues.patch
+Patch100:       add-subsystem-filter-to-udev.exportdb-bsc-1236621-71.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/68125
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/721
-Patch175:       fix-tests-issues-in-salt-shaker-environments-721.patch
+Patch101:       fix-tests-issues-in-salt-shaker-environments-721.patch
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/722
-Patch176:       add-minion_legacy_req_warnings-option-to-avoid-noisy.patch
+Patch102:       add-minion_legacy_req_warnings-option-to-avoid-noisy.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/68246
-Patch177:       fix-the-tests-failing-on-almalinux-10-and-other-clon.patch
+Patch103:       fix-the-tests-failing-on-almalinux-10-and-other-clon.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/66630
-Patch178:       fix-functional.states.test_user-for-sles-16-and-micr.patch
+Patch104:       fix-functional.states.test_user-for-sles-16-and-micr.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/68247
-Patch179:       improve-sl-micro-6.2-detection-with-grains.patch
+Patch105:       improve-sl-micro-6.2-detection-with-grains.patch
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/728
-Patch180:       modify-readme-for-opensuse-728.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/68331
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/729
-Patch181:       even-more-reliable-pillar-timeout-test.patch
+Patch106:       modify-readme-for-opensuse-728.patch
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/730
-Patch182:       add-python3.11-as-preferable-for-salt-ssh-to-avoid-t.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/68366
-Patch183:       allow-libgit2-to-guess-sysdir-homedir-successfully-b.patch
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/732
-Patch184:       use-versioned-python-interpreter-for-salt-ssh.patch
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/735
-Patch185:       do-not-break-signature-verification-on-latest-m2cryp.patch
+Patch107:       use-versioned-python-interpreter-for-salt-ssh.patch
+# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/68366
+Patch108:       allow-libgit2-to-guess-sysdir-homedir-successfully-b.patch
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/736
-Patch186:       fix-salt-for-python-3.11.patch
+# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/755
+Patch109:       fix-salt-for-python-3.11.patch
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/737
-Patch187:       fix-tls-and-x509-modules-for-older-cryptography-modu.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/issues/68377
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/issues/68379
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/issues/68383
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/issues/68467
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/issues/68469
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/739
-Patch188:       backport-3006.17-security-fixes-739.patch
+Patch110:       fix-tls-and-x509-modules-for-older-cryptography-modu.patch
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/742
-Patch189:       extend-fails-to-warnings-until-2027-742.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/68253
-Patch190:       simplify-utils.json.find_json-function.patch
+Patch111:       extend-fails-to-warnings-until-2028.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/68595
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/68611
 # PATCH-FIX_UPSTREAM: https://github.com/tornadoweb/tornado/pull/3553
 # PATCH-FIX_UPSTREAM: https://github.com/tornadoweb/tornado/commit/771472cfdaeebc0d89a9cc46e249f8891a6b29cd
-Patch191:       fixes-for-security-issues-cve-2025-13836-cve-2025-67.patch
+Patch112:       fixes-for-security-issues-cve-2025-13836-cve-2025-67.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/68251
-Patch192:       speedup-wheel-key.finger-call-bsc-1240532-713.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/67956
-Patch193:       use-internal-salt.utils.pkg.deb-classes-instead-of-a.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/66964
-Patch194:       backport-add-maintain-m-privilege-to-postgres-module.patch
+Patch113:       speedup-wheel-key.finger-call-bsc-1240532-713.patch
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/745
-Patch195:       fix-tornado-s-httputil_test-syntax-for-python-3.6.patch
+Patch114:       fix-tornado-s-httputil_test-syntax-for-python-3.6.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/68494
-Patch196:       fix-virtualenv-call-in-test-helper-to-use-proper-pyt.patch
+Patch115:       fix-virtualenv-call-in-test-helper-to-use-proper-pyt.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/68787
-Patch197:       fix-ansible.playbooks-extra-vars-quoting-bsc-1257831.patch
+Patch116:       fix-ansible.playbooks-extra-vars-quoting-bsc-1257831.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/68790
-Patch198:       make-users-with-backslash-working-for-salt-ssh-bsc-1.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/68789
-Patch199:       add-x86_64_v2-as-a-possible-rpm-package-architecture.patch
-# PATCH-FIX_UPSTREAM: https://github.com/tornadoweb/tornado/pull/3584
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/750
-Patch200:       backport-of-the-cve-2026-31958-fix-bsc-1259554.patch
+Patch117:       make-users-with-backslash-working-for-salt-ssh-bsc-1.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/commit/919994f2b0ce50d5ce89a36e9273fc61013ccc8d
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/commit/7835f3acb1179bbe00e8af28a7f3af67fa30afab
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/commit/6dc6cc3b595de454e68e413308c9875151108d67
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/commit/1d4f9dcc40f1845b3fa942794177a671df03f90e
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/68928
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/754
-Patch201:       fix-test-failures-754.patch
+Patch118:       fix-test-failures-754.patch
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/753
-Patch202:       read-full-uri-from-ldap-pillar-config-753.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/68855
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/757
-Patch203:       bdsa-2025-60810-harden-against-invalid-http-reason-p.patch
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/755
-Patch204:       use-non-vendored-tornado-with-python-3.11.patch
+Patch119:       read-full-uri-from-ldap-pillar-config-753.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/69141
-Patch205:       add-show_changes-to-file.append-and-file.prepend-sta.patch
+Patch120:       add-show_changes-to-file.append-and-file.prepend-sta.patch
 # PATCH_FIX_UPSTREAM: https://github.com/saltstack/salt/pull/69036
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/759
-Patch206:       calculate-uuid-grain-for-xen-pv-guests-759.patch
+Patch121:       calculate-uuid-grain-for-xen-pv-guests-759.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/69010
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/67943
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/762
-Patch207:       fix-deprecation-warnings-when-running-on-python-3.13.patch
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/764
-Patch208:       fix-broken-pkg.info_installed-after-moving-to-salt.u.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/69363
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/765
-Patch209:       fix-importerror-during-reentrant-sigterm-shutdown.patch
+Patch122:       fix-deprecation-warnings-when-running-on-python-3.13.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/69405
-Patch210:       decode-binary-pillars-for-salt-ssh-to-avoid-exceptio.patch
+Patch123:       decode-binary-pillars-for-salt-ssh-to-avoid-exceptio.patch
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/766
 # There is no upstream PR behind as upstream relies on non-vendored tornado
 # with higher version which doesn't have this issue
-Patch211:       fix-file-fetching-with-non-vendored-tornado.patch
+Patch124:       fix-file-fetching-with-non-vendored-tornado.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/commit/0b92bfdf80ab40787072d546b6962c77dd24e0b7
-Patch212:       use-asynchttpclient-in-salt.utils.http-bsc-1268325.patch
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/758
-Patch213:       fix-the-default-group-in-tests-for-new-users-in-sle-.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/commit/e37d3e405a0c7d417a45804272933afa7ccae40b
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/commit/dfe321bc1564fbaa7b6a19ff0f78a05cae45d3d0
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/commit/e8c016419b73aaefab32880fe91ad694f0c6668e
-Patch214:       fix-the-tests-failing-after-switching-to-non-vendore.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/68650
-Patch215:       support-attrlist-in-ldap.managed-746.patch
-# PATCH-FIX_UPSTREAM: https://github.com/salt-extensions/saltext-apache/pull/14
-Patch216:       switch-apache2ctl-to-apachectl-for-suse-oses-bsc-125.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/commit/4c4d017ddb45e4e689d978ae1deb975ad7a4c220
-Patch217:       stabilize-testsuite-tests-and-fix-alleventshandler-7.patch
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/773
-Patch218:       stabilize-testsuite-773.patch
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/774
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/69704
-Patch219:       migrate-rest_tornado-saltnado-tests-to-pytest-774.patch
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/778
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/68946
-Patch220:       honor-proxy-settings-in-gitfs-git_pillar-and-winrepo.patch
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/777
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/68456
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/commit/64aae7bff10cbfa48c352a4a40b31b941e47f689
-Patch221:       fix-file-handlers-leaking-on-using-syncwrapper-bsc-1.patch
+Patch125:       use-asynchttpclient-in-salt.utils.http-bsc-1268325.patch
+# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/758
+Patch126:       fix-the-default-group-in-tests-for-new-users-in-sle-.patch
+# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/commit/e37d3e405a0c7d417a45804272933afa7ccae40b
+# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/commit/dfe321bc1564fbaa7b6a19ff0f78a05cae45d3d0
+# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/commit/e8c016419b73aaefab32880fe91ad694f
+Patch127:       fix-the-tests-failing-after-switching-to-non-vendore.patch
+# PATCH-FIX_UPSTREAM: https://github.com/salt-extensions/saltext-apache/pull/14
+Patch128:       switch-apache2ctl-to-apachectl-for-suse-oses-bsc-125.patch
+# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/commit/4c4d017ddb45e4e689d978ae1deb975ad7a4c220
+Patch129:       stabilize-testsuite-tests-and-fix-alleventshandler-7.patch
+# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/773
+Patch130:       stabilize-testsuite-773.patch
+# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/774
+# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/69704
+Patch131:       migrate-rest_tornado-saltnado-tests-to-pytest-774.patch
+# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/778
+# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/68946
+Patch132:       honor-proxy-settings-in-gitfs-git_pillar-and-winrepo.patch
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/779
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/70172
-Patch222:       fix-test_tcp-for-pytest-8-779.patch
+Patch133:       fix-test_tcp-for-pytest-8-779.patch
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/70201
-Patch223:       fix-mount.swap-activation-when-using-uuid-and-introd.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/68505
-Patch224:       remove-usages-of-pkg_resources-bsc-1262135.patch
+Patch134:       fix-mount.swap-activation-when-using-uuid-and-introd.patch
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/782
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/68342
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/70231
-Patch225:       remove-rpm-vercmp-dependency-and-fix-pkg.version_cmp.patch
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/776
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/64043
-Patch226:       add-__pillar__-global-in-templates-and-matchers-776.patch
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/70269
-Patch227:       patch-tornado-for-ghsa-8423-8fgw-73vq-783.patch
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/784
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/70282
-Patch228:       stabilize-testsuite-784.patch
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/786
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/70231
-Patch229:       ignore-release-if-not-specified-in-the-pkg-state-bsc.patch
+Patch135:       remove-rpm-vercmp-dependency-and-fix-pkg.version_cmp.patch
+# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/776
+# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/64043
+# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/796
+# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/commit/d95244760bf4e85d1bf810a3927a6b75cdb555b6
+Patch136:       add-__pillar__-global-in-templates-and-matchers-776.patch
+# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/784
+# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/70282
+Patch137:       stabilize-testsuite-784.patch
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/789
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/70579
-Patch230:       prevent-schedule-loss-when-minion-loses-master-conne.patch
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/790
-# PATCH-FIX_UPSTREAM: https://github.com/salt-extensions/saltext-openscap/pull/5
-Patch231:       fix-surogateescape-typo-in-openscap-module-790.patch
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/788
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/67945
-Patch232:       repair-git-state-comment-formatting-788.patch
+Patch138:       prevent-schedule-loss-when-minion-loses-master-conne.patch
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/785
 # PATCH-FIX_UPSTREAM: https://github.com/salt-extensions/saltext-dockermod/commit/7934f3d93b49882cf7465e4ee4272d54b3d4418d
-Patch233:       fix-docker-tests-785.patch
+Patch139:       fix-docker-tests-785.patch
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/791
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/70655
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/commit/6ef6346378c834063e6806e18c58abd70397c8e4
-Patch234:       stabilize-testsuite-791.patch
+Patch140:       stabilize-testsuite-791.patch
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/780
 # PATCH-FIX_UPSTREAM: https://github.com/salt-extensions/saltext-openscap/pull/9
-Patch235:       support-the-oscap-options-that-select-rules-and-cont.patch
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/792
-Patch236:       fix-asyncio_loop-attributeerror-in-syncwrapper-on-py.patch
+Patch141:       support-the-oscap-options-that-select-rules-and-cont.patch
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/794
-Patch237:       multiple-cve-fixes-for-vendored-tornado.patch
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/795
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/commit/9dfc4d9fff18ed845b987d0875798f02f4f15e68
-Patch238:       backport-cve-fixes-from-upstream-3006.31-795.patch
-# PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/796
-# PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/commit/d95244760bf4e85d1bf810a3927a6b75cdb555b6
-Patch239:       access-pillar-data-while-rendering-bsc-1293474.patch
+Patch142:       multiple-cve-fixes-for-vendored-tornado.patch
 # PATCH-FIX_OPENSUSE: https://github.com/openSUSE/salt/pull/797
 # PATCH-FIX_UPSTREAM: https://github.com/saltstack/salt/pull/68702
-Patch240:       show-minion-id-in-rejected-authentication-warning-bs.patch
+Patch143:       show-minion-id-in-rejected-authentication-warning-bs.patch
 
 ### IMPORTANT: The line below is used as a snippet marker. Do not touch it.
 ### SALT PATCHES LIST END

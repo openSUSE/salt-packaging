@@ -1,24 +1,27 @@
-From 45b97042766e15a4336b141b40a03d68156771bc Mon Sep 17 00:00:00 2001
+From 01dcc7039616b61b07ea9a15ee9c7a331214a402 Mon Sep 17 00:00:00 2001
 From: Marek Czernek <marek.czernek@suse.com>
 Date: Thu, 14 Mar 2024 16:16:02 +0100
 Subject: [PATCH] Decode oscap byte stream to string (bsc#1219001)
 
+Switch oscap encoding to utf-8 (#639)
+
+Fix surogateescape typo in openscap module (#790)
 ---
- salt/modules/openscap.py            |  5 +++--
- tests/unit/modules/test_openscap.py | 10 +++++-----
- 2 files changed, 8 insertions(+), 7 deletions(-)
+ salt/modules/openscap.py                    | 10 ++++++----
+ tests/pytests/unit/modules/test_openscap.py | 20 ++++++++++----------
+ 2 files changed, 16 insertions(+), 14 deletions(-)
 
 diff --git a/salt/modules/openscap.py b/salt/modules/openscap.py
-index 216fd89eef..89712ae722 100644
+index 27a5709472f..359c1044484 100644
 --- a/salt/modules/openscap.py
 +++ b/salt/modules/openscap.py
-@@ -152,10 +152,11 @@ def xccdf_eval(xccdffile, ovalfiles=None, **kwargs):
+@@ -137,10 +137,11 @@ def xccdf_eval(xccdffile, ovalfiles=None, **kwargs):
      if success:
          tempdir = tempfile.mkdtemp()
          proc = Popen(cmd_opts, stdout=PIPE, stderr=PIPE, cwd=tempdir)
 -        (stdoutdata, error) = proc.communicate()
 +        (_, error) = proc.communicate()
-+        error = error.decode('ascii', errors='ignore')
++        error = error.decode('utf-8', errors='surrogateescape')
          success = _OSCAP_EXIT_CODES_MAP.get(proc.returncode, False)
          if proc.returncode < 0:
 -            error += "\nKilled by signal {}\n".format(proc.returncode).encode('ascii')
@@ -26,55 +29,114 @@ index 216fd89eef..89712ae722 100644
          returncode = proc.returncode
          if success:
              __salt__["cp.push_dir"](tempdir)
-diff --git a/tests/unit/modules/test_openscap.py b/tests/unit/modules/test_openscap.py
-index 301c1869ec..6fbdfed7cf 100644
---- a/tests/unit/modules/test_openscap.py
-+++ b/tests/unit/modules/test_openscap.py
-@@ -218,7 +218,7 @@ class OpenscapTestCase(TestCase):
-             "salt.modules.openscap.Popen",
-             MagicMock(
-                 return_value=Mock(
--                    **{"returncode": 0, "communicate.return_value": ("", "")}
-+                    **{"returncode": 0, "communicate.return_value": (bytes(0), bytes(0))}
-                 )
-             ),
-         ):
-@@ -269,7 +269,7 @@ class OpenscapTestCase(TestCase):
-             "salt.modules.openscap.Popen",
-             MagicMock(
-                 return_value=Mock(
--                    **{"returncode": 0, "communicate.return_value": ("", "")}
-+                    **{"returncode": 0, "communicate.return_value": (bytes(0), bytes(0))}
-                 )
-             ),
-         ):
-@@ -323,7 +323,7 @@ class OpenscapTestCase(TestCase):
-             "salt.modules.openscap.Popen",
-             MagicMock(
-                 return_value=Mock(
--                    **{"returncode": 2, "communicate.return_value": ("", "some error")}
-+                    **{"returncode": 2, "communicate.return_value": (bytes(0), bytes("some error", "UTF-8"))}
-                 )
-             ),
-         ):
-@@ -374,7 +374,7 @@ class OpenscapTestCase(TestCase):
-             "salt.modules.openscap.Popen",
-             MagicMock(
-                 return_value=Mock(
--                    **{"returncode": 2, "communicate.return_value": ("", "some error")}
-+                    **{"returncode": 2, "communicate.return_value": (bytes(0), bytes("some error", "UTF-8"))}
-                 )
-             ),
-         ):
-@@ -423,7 +423,7 @@ class OpenscapTestCase(TestCase):
-                 return_value=Mock(
-                     **{
-                         "returncode": 1,
--                        "communicate.return_value": ("", "evaluation error"),
-+                        "communicate.return_value": (bytes(0), bytes("evaluation error", "UTF-8")),
-                     }
-                 )
-             ),
+@@ -188,10 +189,11 @@ def xccdf(params):
+         cmd = _XCCDF_MAP[action]["cmd_pattern"].format(args.profile, policy)
+         tempdir = tempfile.mkdtemp()
+         proc = Popen(shlex.split(cmd), stdout=PIPE, stderr=PIPE, cwd=tempdir)
+-        (stdoutdata, error) = proc.communicate()
++        (_, error) = proc.communicate()
++        error = error.decode('utf-8', errors='surrogateescape')
+         success = _OSCAP_EXIT_CODES_MAP.get(proc.returncode, False)
+         if proc.returncode < 0:
+-            error += "\nKilled by signal {}\n".format(proc.returncode).encode('ascii')
++            error += "\nKilled by signal {}\n".format(proc.returncode)
+         returncode = proc.returncode
+         success = _OSCAP_EXIT_CODES_MAP.get(returncode, False)
+         if success:
+diff --git a/tests/pytests/unit/modules/test_openscap.py b/tests/pytests/unit/modules/test_openscap.py
+index d8ea5f1f1e1..c07cc92f267 100644
+--- a/tests/pytests/unit/modules/test_openscap.py
++++ b/tests/pytests/unit/modules/test_openscap.py
+@@ -31,7 +31,7 @@ def test_openscap_xccdf_eval_success(policy_file, tmp_path):
+     mock_mkdtemp = Mock(return_value=str(tmp_path))
+     patch_mkdtemp = patch("tempfile.mkdtemp", mock_mkdtemp)
+     mock_popen = MagicMock(
+-        return_value=Mock(**{"returncode": 0, "communicate.return_value": ("", "")})
++        return_value=Mock(**{"returncode": 0, "communicate.return_value": (bytes(0), bytes(0))})
+     )
+     patch_popen = patch.object(openscap, "Popen", mock_popen)
+     with patch_popen, patch_rmtree, patch_mkdtemp:
+@@ -74,7 +74,7 @@ def test_openscap_xccdf_eval_success_with_failing_rules(policy_file, tmp_path):
+     patch_mkdtemp = patch("tempfile.mkdtemp", mock_mkdtemp)
+     mock_popen = MagicMock(
+         return_value=Mock(
+-            **{"returncode": 2, "communicate.return_value": ("", "some error")}
++            **{"returncode": 2, "communicate.return_value": (bytes(0), bytes("some error", "UTF-8"))}
+         )
+     )
+     patch_popen = patch.object(openscap, "Popen", mock_popen)
+@@ -129,7 +129,7 @@ def test_openscap_xccdf_eval_success_ignore_unknown_params(tmp_path):
+     patch_mkdtemp = patch("tempfile.mkdtemp", mock_mkdtemp)
+     mock_popen = MagicMock(
+         return_value=Mock(
+-            **{"returncode": 2, "communicate.return_value": ("", "some error")}
++            **{"returncode": 2, "communicate.return_value": (bytes(0), bytes("some error", "UTF-8"))}
+         )
+     )
+     patch_popen = patch("salt.modules.openscap.Popen", mock_popen)
+@@ -168,7 +168,7 @@ def test_openscap_xccdf_eval_evaluation_error(policy_file):
+         return_value=Mock(
+             **{
+                 "returncode": 1,
+-                "communicate.return_value": ("", "evaluation error"),
++                "communicate.return_value": (bytes(0), bytes("evaluation error", "UTF-8")),
+             }
+         )
+     )
+@@ -201,7 +201,7 @@ def test_openscap_xccdf_eval_evaluation_unknown_error(policy_file):
+         return_value=Mock(
+             **{
+                 "returncode": 255,
+-                "communicate.return_value": ("", "unknown error"),
++                "communicate.return_value": (bytes(0), bytes("unknown error", "UTF-8")),
+             }
+         )
+     )
+@@ -222,7 +222,7 @@ def test_new_openscap_xccdf_eval_success(policy_file, tmp_path):
+     mock_mkdtemp = Mock(return_value=str(tmp_path))
+     patch_mkdtemp = patch("tempfile.mkdtemp", mock_mkdtemp)
+     mock_popen = MagicMock(
+-        return_value=Mock(**{"returncode": 0, "communicate.return_value": ("", "")})
++        return_value=Mock(**{"returncode": 0, "communicate.return_value": (bytes(0), bytes(0))})
+     )
+     patch_popen = patch.object(openscap, "Popen", mock_popen)
+     with patch_popen, patch_rmtree, patch_mkdtemp:
+@@ -270,7 +270,7 @@ def test_new_openscap_xccdf_eval_success_with_extra_ovalfiles(policy_file, tmp_p
+     mock_mkdtemp = Mock(return_value=str(tmp_path))
+     patch_mkdtemp = patch("tempfile.mkdtemp", mock_mkdtemp)
+     mock_popen = MagicMock(
+-        return_value=Mock(**{"returncode": 0, "communicate.return_value": ("", "")})
++        return_value=Mock(**{"returncode": 0, "communicate.return_value": (bytes(0), bytes(0))})
+     )
+     patch_popen = patch.object(openscap, "Popen", mock_popen)
+     with patch_popen, patch_rmtree, patch_mkdtemp:
+@@ -322,7 +322,7 @@ def test_new_openscap_xccdf_eval_success_with_failing_rules(policy_file, tmp_pat
+     patch_mkdtemp = patch("tempfile.mkdtemp", mock_mkdtemp)
+     mock_popen = MagicMock(
+         return_value=Mock(
+-            **{"returncode": 2, "communicate.return_value": ("", "some error")}
++            **{"returncode": 2, "communicate.return_value": (bytes(0), bytes("some error", "UTF-8"))}
+         )
+     )
+     patch_popen = patch.object(openscap, "Popen", mock_popen)
+@@ -372,7 +372,7 @@ def test_new_openscap_xccdf_eval_success_ignore_unknown_params(tmp_path):
+     patch_mkdtemp = patch("tempfile.mkdtemp", mock_mkdtemp)
+     mock_popen = MagicMock(
+         return_value=Mock(
+-            **{"returncode": 2, "communicate.return_value": ("", "some error")}
++            **{"returncode": 2, "communicate.return_value": (bytes(0), bytes("some error", "UTF-8"))}
+         )
+     )
+     patch_popen = patch("salt.modules.openscap.Popen", mock_popen)
+@@ -418,7 +418,7 @@ def test_new_openscap_xccdf_eval_evaluation_error(policy_file):
+         return_value=Mock(
+             **{
+                 "returncode": 1,
+-                "communicate.return_value": ("", "evaluation error"),
++                "communicate.return_value": (bytes(0), bytes("evaluation error", "UTF-8")),
+             }
+         )
+     )
 -- 
-2.43.0
+2.56.1
 

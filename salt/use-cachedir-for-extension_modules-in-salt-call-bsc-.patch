@@ -1,4 +1,4 @@
-From 2fb453d04b8abe765a964174ae77d57398f2877a Mon Sep 17 00:00:00 2001
+From 64446cae29529a1ceb646d44d6d23546d6012927 Mon Sep 17 00:00:00 2001
 From: Victor Zhestkov <vzhestkov@suse.com>
 Date: Wed, 25 Sep 2024 14:06:19 +0300
 Subject: [PATCH] Use --cachedir for extension_modules in salt-call
@@ -8,29 +8,30 @@ Subject: [PATCH] Use --cachedir for extension_modules in salt-call
 
 * Add test to check extension_modules value alignment
 ---
- salt/cli/call.py                         | 11 +++++++-
- salt/config/__init__.py                  |  6 +++++
+ salt/cli/call.py                         | 10 +++++++-
+ salt/config/__init__.py                  |  5 ++++
+ tests/pytests/unit/cli/test_call.py      |  4 +++
  tests/pytests/unit/cli/test_salt_call.py | 32 ++++++++++++++++++++++++
- 3 files changed, 48 insertions(+), 1 deletion(-)
+ 4 files changed, 50 insertions(+), 1 deletion(-)
  create mode 100644 tests/pytests/unit/cli/test_salt_call.py
 
 diff --git a/salt/cli/call.py b/salt/cli/call.py
-index 932dc61681..be3ded77e6 100644
+index 71c8de4bac9..6384670cf35 100644
 --- a/salt/cli/call.py
 +++ b/salt/cli/call.py
-@@ -3,7 +3,7 @@ import os
- import salt.cli.caller
+@@ -5,7 +5,7 @@ import salt.cli.caller
  import salt.defaults.exitcodes
  import salt.utils.parsers
+ import salt.utils.verify
 -from salt.config import _expand_glob_path
 +from salt.config import _expand_glob_path, prepend_root_dir
  
  
  class SaltCall(salt.utils.parsers.SaltCallOptionParser):
-@@ -37,6 +37,15 @@ class SaltCall(salt.utils.parsers.SaltCallOptionParser):
+@@ -61,6 +61,14 @@ class SaltCall(salt.utils.parsers.SaltCallOptionParser):
+             self.config["file_client"] = "local"
          if self.options.master:
              self.config["master"] = self.options.master
- 
 +        if self.options.cachedir and self.config.get(
 +            "extension_modules"
 +        ) == os.path.join(self.config.get("__cachedir"), "extmods"):
@@ -39,25 +40,16 @@ index 932dc61681..be3ded77e6 100644
 +            self.config["cachedir"] = cache_dir
 +            self.config["extension_modules"] = os.path.join(cache_dir, "extmods")
 +            prepend_root_dir(self.config, ["cachedir", "extension_modules"])
-+
-         caller = salt.cli.caller.Caller.factory(self.config)
  
-         if self.options.doc:
+         if self.config["verify_env"]:
+             # When --priv is used, MergeConfigMixIn has already overwritten
 diff --git a/salt/config/__init__.py b/salt/config/__init__.py
-index 68f2b0f674..b3cd5d85ae 100644
+index 286797f993d..90a745a3bc9 100644
 --- a/salt/config/__init__.py
 +++ b/salt/config/__init__.py
-@@ -1,6 +1,7 @@
- """
- All salt configuration loading and defaults should be in this module
- """
-+
- import codecs
- import glob
- import logging
-@@ -3841,6 +3842,11 @@ def apply_minion_config(
-     _update_ssl_config(opts)
-     _update_discovery_config(opts)
+@@ -3955,6 +3955,11 @@ def apply_minion_config(
+             f"Please specify one of {','.join(salt.crypt.VALID_SIGNING_ALGORITHMS)}."
+         )
  
 +    # Store original `cachedir` value, before overriding,
 +    # to make overriding more accurate.
@@ -67,9 +59,45 @@ index 68f2b0f674..b3cd5d85ae 100644
      return opts
  
  
+diff --git a/tests/pytests/unit/cli/test_call.py b/tests/pytests/unit/cli/test_call.py
+index 9b358c3d460..c887eefa5d0 100644
+--- a/tests/pytests/unit/cli/test_call.py
++++ b/tests/pytests/unit/cli/test_call.py
+@@ -33,6 +33,7 @@ def test_check_user_called_even_with_sudo_user():
+         salt_call.options.file_root = None
+         salt_call.options.pillar_root = None
+         salt_call.options.states_dir = None
++        salt_call.options.cachedir = None
+ 
+         salt_call.run()
+ 
+@@ -71,6 +72,7 @@ def test_check_user_called_without_sudo_user():
+         salt_call.options.file_root = None
+         salt_call.options.pillar_root = None
+         salt_call.options.states_dir = None
++        salt_call.options.cachedir = None
+ 
+         salt_call.run()
+ 
+@@ -108,6 +110,7 @@ def test_check_user_skipped_when_already_correct_user():
+         salt_call.options.file_root = None
+         salt_call.options.pillar_root = None
+         salt_call.options.states_dir = None
++        salt_call.options.cachedir = None
+ 
+         salt_call.run()
+ 
+@@ -146,6 +149,7 @@ def test_check_user_called_with_cli_override():
+         salt_call.options.file_root = None
+         salt_call.options.pillar_root = None
+         salt_call.options.states_dir = None
++        salt_call.options.cachedir = None
+ 
+         salt_call.run()
+ 
 diff --git a/tests/pytests/unit/cli/test_salt_call.py b/tests/pytests/unit/cli/test_salt_call.py
 new file mode 100644
-index 0000000000..078f2af70d
+index 00000000000..078f2af70d9
 --- /dev/null
 +++ b/tests/pytests/unit/cli/test_salt_call.py
 @@ -0,0 +1,32 @@
@@ -106,5 +134,5 @@ index 0000000000..078f2af70d
 +                test_cache_dir, "extmods"
 +            )
 -- 
-2.46.1
+2.56.1
 

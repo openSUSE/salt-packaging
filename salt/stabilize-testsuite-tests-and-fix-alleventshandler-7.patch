@@ -1,7 +1,8 @@
-From b3cfcc374b8ec706cea002f6dd48dbbb380fdb9b Mon Sep 17 00:00:00 2001
+From ec8459f189e21cc170b1613290e171220d5765ab Mon Sep 17 00:00:00 2001
 From: Marek Czernek <marek.czernek@suse.com>
 Date: Wed, 15 Jul 2026 15:55:21 +0200
-Subject: [PATCH] Stabilize testsuite tests and fix AllEventsHandler (#770)
+Subject: [PATCH] Stabilize testsuite tests and fix AllEventsHandler
+ (#770)
 
 In AllEventsHandler, new Tornado uses async method for
 tornado.websocket.WebSocketHandler:get, which means
@@ -20,7 +21,7 @@ are partial cherrypick of:
  3 files changed, 18 insertions(+), 8 deletions(-)
 
 diff --git a/salt/netapi/rest_tornado/saltnado_websockets.py b/salt/netapi/rest_tornado/saltnado_websockets.py
-index 98d64000909..74cc3f89ed4 100644
+index 327118bf78d..1ae4a6c8d5c 100644
 --- a/salt/netapi/rest_tornado/saltnado_websockets.py
 +++ b/salt/netapi/rest_tornado/saltnado_websockets.py
 @@ -313,6 +313,7 @@ class AllEventsHandler(
@@ -31,8 +32,8 @@ index 98d64000909..74cc3f89ed4 100644
      def get(self, token):
          """
          Check the token, returns a 401 if the token is invalid.
-@@ -326,7 +327,7 @@ class AllEventsHandler(
-             log.debug("Refusing websocket connection, bad token!")
+@@ -328,7 +329,7 @@ class AllEventsHandler(
+             )
              self.send_error(401)
              return
 -        super().get(token)
@@ -102,5 +103,5 @@ index 3b199b6e209..b87bda110b8 100644
                      "get": {"param": ["1", "2"]},
                  },
 -- 
-2.55.0
+2.56.1
 

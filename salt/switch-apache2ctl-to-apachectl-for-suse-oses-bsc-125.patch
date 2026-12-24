@@ -1,4 +1,4 @@
-From fa61d25e275c7549cb3097db60d6edf79ab5781a Mon Sep 17 00:00:00 2001
+From ac266d4742e66bb22f984dbb1bb8c416c3431e17 Mon Sep 17 00:00:00 2001
 From: Marek Czernek <marek.czernek@suse.com>
 Date: Wed, 15 Jul 2026 15:54:50 +0200
 Subject: [PATCH] Switch apache2ctl to apachectl for SUSE OSes
@@ -10,10 +10,10 @@ Subject: [PATCH] Switch apache2ctl to apachectl for SUSE OSes
  2 files changed, 2 insertions(+), 2 deletions(-)
 
 diff --git a/salt/modules/apache.py b/salt/modules/apache.py
-index 4b867706d10..b3a8c05e1be 100644
+index 3d9fc41c618..9cdc9f0e117 100644
 --- a/salt/modules/apache.py
 +++ b/salt/modules/apache.py
-@@ -45,7 +45,7 @@ def _detect_os():
+@@ -44,7 +44,7 @@ def _detect_os():
      os_family = __grains__["os_family"]
      if os_family == "RedHat":
          return "apachectl"
@@ -23,7 +23,7 @@ index 4b867706d10..b3a8c05e1be 100644
      else:
          return "apachectl"
 diff --git a/salt/modules/suse_apache.py b/salt/modules/suse_apache.py
-index 7c599b34a83..fc0899bfe86 100644
+index 5501fa21ddf..5e49e835f6c 100644
 --- a/salt/modules/suse_apache.py
 +++ b/salt/modules/suse_apache.py
 @@ -19,7 +19,7 @@ def __virtual__():
@@ -36,5 +36,5 @@ index 7c599b34a83..fc0899bfe86 100644
      return (False, "apache execution module not loaded: apache not installed.")
  
 -- 
-2.55.0
+2.56.1
 

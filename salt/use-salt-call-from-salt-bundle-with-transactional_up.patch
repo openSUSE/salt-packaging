@@ -1,4 +1,4 @@
-From 0459d3f711eb9898f56a97d0bf0eb66fd1421a56 Mon Sep 17 00:00:00 2001
+From 9263a443b9ea2f389e264089a05dbb548eaacc4f Mon Sep 17 00:00:00 2001
 From: Victor Zhestkov <vzhestkov@suse.com>
 Date: Mon, 2 Oct 2023 13:25:52 +0200
 Subject: [PATCH] Use salt-call from salt bundle with
@@ -9,11 +9,11 @@ Subject: [PATCH] Use salt-call from salt bundle with
 * Add test checking which salt-call is selected by executable
 ---
  salt/modules/transactional_update.py          | 13 +++++-
- .../unit/modules/test_transactional_update.py | 44 +++++++++++++++++++
- 2 files changed, 56 insertions(+), 1 deletion(-)
+ .../unit/modules/test_transactional_update.py | 43 +++++++++++++++++++
+ 2 files changed, 55 insertions(+), 1 deletion(-)
 
 diff --git a/salt/modules/transactional_update.py b/salt/modules/transactional_update.py
-index 658ebccc6b..d6915475f5 100644
+index da928c16f6d..d24957e5f60 100644
 --- a/salt/modules/transactional_update.py
 +++ b/salt/modules/transactional_update.py
 @@ -276,6 +276,9 @@ transaction.
@@ -47,14 +47,13 @@ index 658ebccc6b..d6915475f5 100644
                  "json",
                  "-l",
 diff --git a/tests/pytests/unit/modules/test_transactional_update.py b/tests/pytests/unit/modules/test_transactional_update.py
-index 5d9294c49b..dbd72fd74b 100644
+index be1f7d1d53d..ce6f4d8a20d 100644
 --- a/tests/pytests/unit/modules/test_transactional_update.py
 +++ b/tests/pytests/unit/modules/test_transactional_update.py
-@@ -670,3 +670,47 @@ def test_single_queue_true():
-         "salt.modules.transactional_update.call", MagicMock(return_value="result")
-     ):
-         assert tu.single("pkg.installed", name="emacs", queue=True) == "result"
-+
+@@ -722,3 +722,46 @@ def test_single_queue_true():
+             "__no_return__": True,
+         }
+         assert tu.single("pkg.installed", name="emacs", queue=True) == expected
 +
 +@pytest.mark.parametrize(
 +    "executable,salt_call_cmd",
@@ -99,5 +98,5 @@ index 5d9294c49b..dbd72fd74b 100644
 +            ]
 +        )
 -- 
-2.42.0
+2.56.1
 

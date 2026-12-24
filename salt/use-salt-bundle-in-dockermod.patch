@@ -1,4 +1,4 @@
-From b0891f83afa354c4b1f803af8a679ecf5a7fb63c Mon Sep 17 00:00:00 2001
+From ac929fa8d1c95ec41fbc6aae734fd94026b768ee Mon Sep 17 00:00:00 2001
 From: Victor Zhestkov <vzhestkov@suse.com>
 Date: Mon, 27 Jun 2022 17:59:24 +0300
 Subject: [PATCH] Use Salt Bundle in dockermod
@@ -12,20 +12,20 @@ Subject: [PATCH] Use Salt Bundle in dockermod
  2 files changed, 241 insertions(+), 34 deletions(-)
 
 diff --git a/salt/modules/dockermod.py b/salt/modules/dockermod.py
-index 6870c26b0e..8b6ab8058e 100644
+index 6f6a9059737..9b9eb873132 100644
 --- a/salt/modules/dockermod.py
 +++ b/salt/modules/dockermod.py
-@@ -201,14 +201,19 @@ import copy
- import fnmatch
+@@ -202,14 +202,19 @@ import fnmatch
  import functools
  import gzip
+ import ipaddress
 +import hashlib
  import json
  import logging
  import os
 +import pathlib
- import pipes
  import re
+ import shlex
  import shutil
  import string
  import subprocess
@@ -35,7 +35,7 @@ index 6870c26b0e..8b6ab8058e 100644
  import time
  import uuid
  
-@@ -6698,6 +6703,111 @@ def _compile_state(sls_opts, mods=None):
+@@ -6741,6 +6746,111 @@ def _compile_state(sls_opts, mods=None):
          return st_.state.compile_high_data(high_data)
  
  
@@ -147,7 +147,7 @@ index 6870c26b0e..8b6ab8058e 100644
  def call(name, function, *args, **kwargs):
      """
      Executes a Salt function inside a running container
-@@ -6733,47 +6843,68 @@ def call(name, function, *args, **kwargs):
+@@ -6776,47 +6886,68 @@ def call(name, function, *args, **kwargs):
      if function is None:
          raise CommandExecutionError("Missing function parameter")
  
@@ -250,7 +250,7 @@ index 6870c26b0e..8b6ab8058e 100644
                  "--local",
                  "--log-file",
 diff --git a/tests/pytests/unit/modules/dockermod/test_module.py b/tests/pytests/unit/modules/dockermod/test_module.py
-index 8fb7806497..1ac7dff52a 100644
+index 92e81148e98..376b6814428 100644
 --- a/tests/pytests/unit/modules/dockermod/test_module.py
 +++ b/tests/pytests/unit/modules/dockermod/test_module.py
 @@ -3,6 +3,7 @@ Unit tests for the docker module
@@ -261,7 +261,7 @@ index 8fb7806497..1ac7dff52a 100644
  
  import pytest
  
-@@ -26,6 +27,7 @@ def configure_loader_modules(minion_opts):
+@@ -31,6 +32,7 @@ def configure_loader_modules(minion_opts):
          whitelist=[
              "args",
              "docker",
@@ -269,7 +269,7 @@ index 8fb7806497..1ac7dff52a 100644
              "json",
              "state",
              "thin",
-@@ -880,13 +882,16 @@ def test_call_success():
+@@ -1008,13 +1010,16 @@ def test_call_success():
      client = Mock()
      client.put_archive = Mock()
      get_client_mock = MagicMock(return_value=client)
@@ -287,7 +287,7 @@ index 8fb7806497..1ac7dff52a 100644
          docker_mod.__opts__, {"cachedir": "/tmp"}
      ), patch.dict(
          docker_mod.__salt__, salt_dunder
-@@ -931,6 +936,11 @@ def test_call_success():
+@@ -1059,6 +1064,11 @@ def test_call_success():
          != docker_run_all_mock.mock_calls[9][1][1]
      )
  
@@ -299,7 +299,7 @@ index 8fb7806497..1ac7dff52a 100644
      assert {"retcode": 0, "comment": "container cmd"} == ret
  
  
-@@ -1352,3 +1362,69 @@ def test_port():
+@@ -1480,3 +1490,69 @@ def test_port():
              "bar": {"6666/tcp": ports["bar"]["6666/tcp"]},
              "baz": {},
          }
@@ -370,6 +370,5 @@ index 8fb7806497..1ac7dff52a 100644
 +
 +    assert {"retcode": 0, "comment": "container cmd"} == ret
 -- 
-2.39.2
-
+2.56.1
 

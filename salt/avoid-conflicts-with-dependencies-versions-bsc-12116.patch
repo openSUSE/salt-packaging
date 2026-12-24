@@ -1,4 +1,4 @@
-From 8e9f2587aea52c1d0a5c07d5f9bb77a23ae4d4a6 Mon Sep 17 00:00:00 2001
+From 2c0d715a8a54a38576cd51b17373be0c7e11a4d6 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Pablo=20Su=C3=A1rez=20Hern=C3=A1ndez?=
  <psuarezhernandez@suse.com>
 Date: Tue, 23 May 2023 10:40:02 +0100
@@ -18,30 +18,25 @@ with "pkg_resources" Python module.
  2 files changed, 2 insertions(+), 2 deletions(-)
 
 diff --git a/requirements/base.txt b/requirements/base.txt
-index c19d8804a2..437aa01d31 100644
+index ae97ad85547..e0a047f8190 100644
 --- a/requirements/base.txt
 +++ b/requirements/base.txt
-@@ -6,7 +6,7 @@ MarkupSafe
- requests>=1.0.0
- distro>=1.0.1
- psutil>=5.0.0
--packaging>=21.3
-+packaging>=17.1
- looseversion
- # We need contextvars for salt-ssh
- contextvars
+@@ -60,7 +60,7 @@ msgpack>=1.2.0; python_version >= '3.10'
+ # `/` parameter syntax which is a SyntaxError on Python <3.8. Keep at
+ # 24.0 to preserve salt-ssh compatibility against legacy target
+ # Pythons; salt 3006.x still promises this matrix.
+-packaging>=24.0
++packaging>=17.1,<=24.0
+ psutil<6.0.0; python_version <= '3.9'
+ psutil>=5.0.0; python_version >= '3.10'
+ # pymssql 2.3.12+ dropped win32 (32-bit Windows) wheels; salt 3006.x
 diff --git a/requirements/zeromq.txt b/requirements/zeromq.txt
-index 1e9a815c1b..23d1ef25dc 100644
+index 9b498e9a9ce..d8145ce0de8 100644
 --- a/requirements/zeromq.txt
 +++ b/requirements/zeromq.txt
-@@ -1,5 +1,5 @@
- -r base.txt
- -r crypto.txt
- 
--pyzmq>=20.0.0
+@@ -1 +1 @@
+-pyzmq>=27.1.0
 +pyzmq>=17.1.2
- pyzmq==25.0.2 ; sys_platform == "win32"
 -- 
-2.39.2
-
+2.56.1
 

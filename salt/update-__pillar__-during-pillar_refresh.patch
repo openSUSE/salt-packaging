@@ -1,63 +1,37 @@
-From 3e7c5d95423491f83d0016eb7c02285cd0b1bcf4 Mon Sep 17 00:00:00 2001
+From c26aaed12809d7583740947056281740d6a71edf Mon Sep 17 00:00:00 2001
 From: Marek Czernek <marek.czernek@suse.com>
 Date: Wed, 17 Jan 2024 15:39:41 +0100
 Subject: [PATCH] Update __pillar__ during pillar_refresh
 
 ---
- changelog/63583.fixed.md                      |   1 +
  salt/minion.py                                |   1 +
- .../integration/modules/test_pillar.py        | 110 +++++++++++++++++-
- 3 files changed, 111 insertions(+), 1 deletion(-)
- create mode 100644 changelog/63583.fixed.md
+ .../integration/modules/test_pillar.py        | 104 ++++++++++++++++++
+ 2 files changed, 105 insertions(+)
 
-diff --git a/changelog/63583.fixed.md b/changelog/63583.fixed.md
-new file mode 100644
-index 0000000000..f1b6e32507
---- /dev/null
-+++ b/changelog/63583.fixed.md
-@@ -0,0 +1 @@
-+Need to make sure we update __pillar__ during a pillar refresh to ensure that process_beacons has the updated beacons loaded from pillar.
 diff --git a/salt/minion.py b/salt/minion.py
-index 9597d6e63a..4db0d31bd4 100644
+index 23df9af6626..97a0ce171e7 100644
 --- a/salt/minion.py
 +++ b/salt/minion.py
-@@ -2498,6 +2498,7 @@ class Minion(MinionBase):
-                     current_schedule, new_schedule
-                 )
-                 self.opts["pillar"] = new_pillar
+@@ -3817,6 +3817,7 @@ class Minion(MinionBase):
+                     # the rebind, so they see the freshly compiled pillar.
+                     # Proxy-scoped so a regular minion pays no extra rebuild.
+                     self.module_refresh(force_refresh)
 +                self.functions.pack["__pillar__"] = self.opts["pillar"]
              finally:
                  async_pillar.destroy()
          self.matchers_refresh()
 diff --git a/tests/pytests/integration/modules/test_pillar.py b/tests/pytests/integration/modules/test_pillar.py
-index 66f7b9e47b..5db9a1630a 100644
+index 637728d2a90..0832afea215 100644
 --- a/tests/pytests/integration/modules/test_pillar.py
 +++ b/tests/pytests/integration/modules/test_pillar.py
-@@ -1,9 +1,14 @@
-+import logging
+@@ -1,5 +1,6 @@
  import pathlib
  import time
 +import types
  
  import attr
  import pytest
- 
-+log = logging.getLogger(__name__)
-+
-+
- pytestmark = [
-     pytest.mark.slow_test,
-     pytest.mark.windows_whitelisted,
-@@ -210,7 +215,7 @@ class PillarRefresh:
-             "top.sls", top_file_contents
-         )
-         self.minion_1_pillar = self.master.pillar_tree.base.temp_file(
--            "minion-1-pillar.sls", "{}: true".format(self.pillar_key)
-+            "minion-1-pillar.sls", f"{self.pillar_key}: true"
-         )
-         self.top_file.__enter__()
-         self.minion_1_pillar.__enter__()
-@@ -588,3 +593,106 @@ def test_pillar_ext_59975(salt_call_cli):
+@@ -593,3 +594,106 @@ def test_pillar_ext_59975(salt_call_cli):
      """
      ret = salt_call_cli.run("pillar.ext", '{"libvert": _}')
      assert "ext_pillar_opts" in ret.data
@@ -165,5 +139,5 @@ index 66f7b9e47b..5db9a1630a 100644
 +
 +            assert not matched_events.found_all_events
 -- 
-2.43.0
+2.56.1
 

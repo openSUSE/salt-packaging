@@ -1,4 +1,4 @@
-From d1a3fc8e8d65aaac500ea40ef40e2090a58ba5f6 Mon Sep 17 00:00:00 2001
+From f14e1451a41c7b429839784f10675eb81fb76311 Mon Sep 17 00:00:00 2001
 From: Victor Zhestkov <vzhestkov@suse.com>
 Date: Tue, 23 Jun 2026 09:46:30 +0200
 Subject: [PATCH] Decode binary pillars for salt-ssh to avoid
@@ -14,7 +14,7 @@ Subject: [PATCH] Decode binary pillars for salt-ssh to avoid
  create mode 100644 tests/pytests/unit/client/ssh/test_state.py
 
 diff --git a/salt/client/ssh/state.py b/salt/client/ssh/state.py
-index 4ee62a293a..ec5c65d7b8 100644
+index 8785e358256..d77a2385160 100644
 --- a/salt/client/ssh/state.py
 +++ b/salt/client/ssh/state.py
 @@ -15,6 +15,7 @@ import salt.loader
@@ -25,7 +25,7 @@ index 4ee62a293a..ec5c65d7b8 100644
  import salt.utils.files
  import salt.utils.json
  import salt.utils.path
-@@ -203,6 +204,7 @@ def prep_trans_tar(
+@@ -263,6 +264,7 @@ def prep_trans_tar(
          salt.utils.json.dump(chunks, fp_)
      if pillar:
          with salt.utils.files.fopen(pillarfn, "w+") as fp_:
@@ -35,7 +35,7 @@ index 4ee62a293a..ec5c65d7b8 100644
          with salt.utils.files.fopen(roster_grainsfn, "w+") as fp_:
 diff --git a/tests/pytests/unit/client/ssh/test_state.py b/tests/pytests/unit/client/ssh/test_state.py
 new file mode 100644
-index 0000000000..3f1424f3dd
+index 00000000000..3f1424f3ddb
 --- /dev/null
 +++ b/tests/pytests/unit/client/ssh/test_state.py
 @@ -0,0 +1,56 @@
@@ -96,5 +96,5 @@ index 0000000000..3f1424f3dd
 +        trans_tar = prep_trans_tar(None, [], [], pillar=inpt)
 +        assert expected == json_dump_mock.call_args[0][0]
 -- 
-2.54.0
+2.56.1
 

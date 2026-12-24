@@ -1,4 +1,4 @@
-From 6bab2b1bea75e240ebcb86b839a238496a235307 Mon Sep 17 00:00:00 2001
+From 1e486a9e2c75c33ea73b8472464c709fc017f9a5 Mon Sep 17 00:00:00 2001
 From: Victor Zhestkov <vzhestkov@suse.com>
 Date: Mon, 11 Aug 2025 14:17:03 +0200
 Subject: [PATCH] Fix functional.states.test_user for SLES 16 and Micro
@@ -9,10 +9,10 @@ Subject: [PATCH] Fix functional.states.test_user for SLES 16 and Micro
  1 file changed, 27 insertions(+), 15 deletions(-)
 
 diff --git a/tests/pytests/functional/states/test_user.py b/tests/pytests/functional/states/test_user.py
-index 5eac093ef4..231841ee78 100644
+index 568e4604420..f54b1f637ff 100644
 --- a/tests/pytests/functional/states/test_user.py
 +++ b/tests/pytests/functional/states/test_user.py
-@@ -138,7 +138,9 @@ def test_user_present_nondefault(grains, modules, states, username, user_home):
+@@ -144,7 +144,9 @@ def test_user_present_nondefault(grains, modules, states, username, user_home):
      if not salt.utils.platform.is_darwin() and not salt.utils.platform.is_windows():
          assert user_home.is_dir()
  
@@ -23,7 +23,7 @@ index 5eac093ef4..231841ee78 100644
          expected_group_name = "users"
      elif grains["os_family"] == "MacOS":
          expected_group_name = "staff"
-@@ -381,11 +383,15 @@ def test_user_present_existing(states, username):
+@@ -408,11 +410,15 @@ def test_user_present_existing(states, username):
  
  
  @pytest.mark.skip_unless_on_linux(reason="underlying functionality only runs on Linux")
@@ -44,7 +44,7 @@ index 5eac093ef4..231841ee78 100644
      ret = states.user.present(
          name=username,
          groups=[group_1.name, group_2.name],
-@@ -394,7 +400,9 @@ def test_user_present_change_groups(modules, states, username, group_1, group_2)
+@@ -421,7 +427,9 @@ def test_user_present_change_groups(modules, states, username, group_1, group_2)
  
      user_info = modules.user.info(username)
      assert user_info
@@ -55,7 +55,7 @@ index 5eac093ef4..231841ee78 100644
  
      # run again and remove group_2
      ret = states.user.present(
-@@ -405,17 +413,19 @@ def test_user_present_change_groups(modules, states, username, group_1, group_2)
+@@ -432,17 +440,19 @@ def test_user_present_change_groups(modules, states, username, group_1, group_2)
  
      user_info = modules.user.info(username)
      assert user_info
@@ -81,7 +81,7 @@ index 5eac093ef4..231841ee78 100644
      ret = states.user.present(
          name=username,
          optional_groups=[group_1.name, group_2.name],
-@@ -424,7 +434,9 @@ def test_user_present_change_optional_groups(
+@@ -451,7 +461,9 @@ def test_user_present_change_optional_groups(
  
      user_info = modules.user.info(username)
      assert user_info
@@ -92,7 +92,7 @@ index 5eac093ef4..231841ee78 100644
  
      # run again and remove group_2
      ret = states.user.present(
-@@ -435,7 +447,7 @@ def test_user_present_change_optional_groups(
+@@ -462,7 +474,7 @@ def test_user_present_change_optional_groups(
  
      user_info = modules.user.info(username)
      assert user_info
@@ -100,7 +100,7 @@ index 5eac093ef4..231841ee78 100644
 +    assert sorted(user_info["groups"]) == sorted(expected_groups)
  
  
- @pytest.mark.skip_unless_on_linux(reason="underlying functionality only runs on Linux")
+ @pytest.fixture
 -- 
-2.50.1
+2.56.1
 

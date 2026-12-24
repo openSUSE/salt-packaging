@@ -1,4 +1,4 @@
-From da6adc6984f21c0d93afff0b0ff55d0eb0ee3e9f Mon Sep 17 00:00:00 2001
+From 77bcfecc3d5deacbc19edee42380ac088e030987 Mon Sep 17 00:00:00 2001
 From: Alexander Graul <agraul@suse.com>
 Date: Tue, 17 Aug 2021 11:52:00 +0200
 Subject: [PATCH] Don't use shell="/sbin/nologin" in requisites
@@ -13,10 +13,10 @@ Fixes: bsc#1188259
  1 file changed, 7 insertions(+), 2 deletions(-)
 
 diff --git a/salt/state.py b/salt/state.py
-index cb434a91e7..cda84a0fcb 100644
+index f472c1eb246..67f8438bd18 100644
 --- a/salt/state.py
 +++ b/salt/state.py
-@@ -986,9 +986,14 @@ class State:
+@@ -1084,9 +1084,14 @@ class State:
                  cmd_opts[run_cmd_arg] = low_data.get(run_cmd_arg)
  
          if "shell" in low_data and "shell" not in cmd_opts_exclude:
@@ -34,6 +34,5 @@ index cb434a91e7..cda84a0fcb 100644
          if "onlyif" in low_data:
              _ret = self._run_check_onlyif(low_data, cmd_opts)
 -- 
-2.39.2
-
+2.56.1
 

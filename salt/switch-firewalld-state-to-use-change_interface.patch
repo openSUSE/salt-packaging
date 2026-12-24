@@ -1,4 +1,4 @@
-From 57626d8eb77d2c559365d1df974100e474671fef Mon Sep 17 00:00:00 2001
+From c85973c9d4db89be3b230a16d80fd9cfa7c7c7c6 Mon Sep 17 00:00:00 2001
 From: Alexander Graul <agraul@suse.com>
 Date: Tue, 18 Jan 2022 17:12:04 +0100
 Subject: [PATCH] Switch firewalld state to use change_interface
@@ -18,10 +18,10 @@ and updates `firewalld.present` state to use this call.
  2 files changed, 26 insertions(+), 1 deletion(-)
 
 diff --git a/salt/modules/firewalld.py b/salt/modules/firewalld.py
-index 135713d851..70bc738240 100644
+index 878969d6d8b..1cfe0ea6027 100644
 --- a/salt/modules/firewalld.py
 +++ b/salt/modules/firewalld.py
-@@ -918,6 +918,29 @@ def remove_interface(zone, interface, permanent=True):
+@@ -917,6 +917,29 @@ def remove_interface(zone, interface, permanent=True):
      return __firewall_cmd(cmd)
  
  
@@ -52,10 +52,10 @@ index 135713d851..70bc738240 100644
      """
      List sources bound to a zone
 diff --git a/salt/states/firewalld.py b/salt/states/firewalld.py
-index cc6eaba5c3..534b9dd62d 100644
+index ac299bcdbe5..dd20471f344 100644
 --- a/salt/states/firewalld.py
 +++ b/salt/states/firewalld.py
-@@ -691,7 +691,9 @@ def _present(
+@@ -689,7 +689,9 @@ def _present(
          for interface in new_interfaces:
              if not __opts__["test"]:
                  try:
@@ -64,9 +64,8 @@ index cc6eaba5c3..534b9dd62d 100644
 +                        name, interface, permanent=True
 +                    )
                  except CommandExecutionError as err:
-                     ret["comment"] = "Error: {}".format(err)
+                     ret["comment"] = f"Error: {err}"
                      return ret
 -- 
-2.39.2
-
+2.56.1
 

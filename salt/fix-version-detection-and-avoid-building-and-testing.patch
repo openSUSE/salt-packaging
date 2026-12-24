@@ -1,36 +1,61 @@
-From c0fae09e5a4f6997a60007d970c7c6a5614d9102 Mon Sep 17 00:00:00 2001
+From 2c1c02eb0e14ca9e591436f15b68797007d2140b Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Pablo=20Su=C3=A1rez=20Hern=C3=A1ndez?=
  <psuarezhernandez@suse.com>
 Date: Wed, 19 Apr 2023 10:41:28 +0100
 Subject: [PATCH] Fix version detection and avoid building and testing
  failures
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
 
+Mark Salt 3006 as released (#586)
+
+* Mark Salt 3006 as released
+
+Without this, commands like
+
+```
+salt '*' salt_version.equal 'Sulfur'
+```
+
+will not work properly and return False although Salt 3006 is used.
+
+Signed-off-by: Dominik Gedon <dominik.gedon@suse.com>
+
+* Fix detection of Salt codename by salt_version module
+
+* Fix mess with version detection bad version definition
+
+* Add some new and fix unit tests
+
+* Fix SaltStackVersion string for new versions format
+
+* Do not crash when passing numbers to 'salt_version.get_release_number'
+
+* Fix salt_version execution module documentation
+
+---------
+
+Signed-off-by: Dominik Gedon <dominik.gedon@suse.com>
+Co-authored-by: Pablo Suárez Hernández <psuarezhernandez@suse.com>
 ---
- salt/version.py | 20 ++------------------
- 1 file changed, 2 insertions(+), 18 deletions(-)
+ salt/version.py | 26 +-------------------------
+ 1 file changed, 1 insertion(+), 25 deletions(-)
 
 diff --git a/salt/version.py b/salt/version.py
-index 43cb5f86f7..67719bd020 100644
+index 9989840016e..5fe14411c4a 100644
 --- a/salt/version.py
 +++ b/salt/version.py
-@@ -1,7 +1,6 @@
+@@ -1,8 +1,6 @@
  """
  Set up the version of Salt
  """
+-
 -import argparse
  import operator
  import os
  import platform
-@@ -78,7 +77,7 @@ class SaltVersionsInfo(type):
-     ALUMINIUM     = SaltVersion("Aluminium"    , info=3003,       released=True)
-     SILICON       = SaltVersion("Silicon"      , info=3004,       released=True)
-     PHOSPHORUS    = SaltVersion("Phosphorus"   , info=3005,       released=True)
--    SULFUR        = SaltVersion("Sulfur"       , info=(3006, 0),  released=True)
-+    SULFUR        = SaltVersion("Sulfur"       , info=(3006, 0))
-     CHLORINE      = SaltVersion("Chlorine"     , info=(3007, 0))
-     ARGON         = SaltVersion("Argon"        , info=(3008, 0))
-     POTASSIUM     = SaltVersion("Potassium"    , info=(3009, 0))
-@@ -922,20 +921,5 @@ def versions_report(include_salt_cloud=False, include_extensions=True):
+@@ -982,27 +980,5 @@ def versions_report(include_salt_cloud=False, include_extensions=True):
      yield from info
  
  
@@ -39,6 +64,7 @@ index 43cb5f86f7..67719bd020 100644
 -    parser.add_argument(
 -        "--next-release", help="Return the next release", action="store_true"
 -    )
+-    parser.add_argument("--parse", help="Parse the passed string as a salt version")
 -    # When pip installing we pass in other args to this script.
 -    # This allows us to catch those args but not use them
 -    parser.add_argument("unknown", nargs=argparse.REMAINDER)
@@ -49,10 +75,15 @@ index 43cb5f86f7..67719bd020 100644
 -    args = _parser()
 -    if args.next_release:
 -        print(__saltstack_version__.next_release())
+-    elif args.parse:
+-        try:
+-            print(SaltStackVersion.parse(args.parse))
+-        except Exception as exc:  # pylint: disable=broad-except
+-            print(f"Failed to parse '{args.parse}' as a salt version: {exc}")
+-            sys.exit(1)
 -    else:
 -        print(__version__)
 +    print(__version__)
 -- 
-2.39.2
-
+2.56.1
 

@@ -1,4 +1,4 @@
-From 4ea91a61abbb6ef001f057685370454c85b72c3a Mon Sep 17 00:00:00 2001
+From ed8fbe71e96a5290f2d9fa0d9f91bc6c8eda11e9 Mon Sep 17 00:00:00 2001
 From: Victor Zhestkov <vzhestkov@suse.com>
 Date: Mon, 21 Aug 2023 13:04:32 +0200
 Subject: [PATCH] Prevent possible exceptions on
@@ -24,10 +24,10 @@ Co-authored-by: Pedro Algarvio <pedro@algarvio.me>
  create mode 100644 tests/pytests/functional/utils/user/test_get_group_dict.py
 
 diff --git a/salt/utils/user.py b/salt/utils/user.py
-index 9763667443..2f1ca65cf9 100644
+index a8cd59c1b65..26edab6f772 100644
 --- a/salt/utils/user.py
 +++ b/salt/utils/user.py
-@@ -352,7 +352,11 @@ def get_group_dict(user=None, include_default=True):
+@@ -349,7 +349,11 @@ def get_group_dict(user=None, include_default=True):
      group_dict = {}
      group_names = get_group_list(user, include_default=include_default)
      for group in group_names:
@@ -42,7 +42,7 @@ index 9763667443..2f1ca65cf9 100644
  
 diff --git a/tests/pytests/functional/utils/user/test_get_group_dict.py b/tests/pytests/functional/utils/user/test_get_group_dict.py
 new file mode 100644
-index 0000000000..653d664607
+index 00000000000..653d664607f
 --- /dev/null
 +++ b/tests/pytests/functional/utils/user/test_get_group_dict.py
 @@ -0,0 +1,17 @@
@@ -64,5 +64,5 @@ index 0000000000..653d664607
 +        group_list = salt.utils.user.get_group_dict("root")
 +        assert group_list == {"root": 0}
 -- 
-2.41.0
+2.56.1
 

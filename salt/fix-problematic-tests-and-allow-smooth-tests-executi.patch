@@ -1,4 +1,4 @@
-From 1b1bbc3e46ab2eed98f07a23368877fc068dbc06 Mon Sep 17 00:00:00 2001
+From 72f52c25530b4426b35ef993819b66cc27dea079 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Pablo=20Su=C3=A1rez=20Hern=C3=A1ndez?=
  <psuarezhernandez@suse.com>
 Date: Mon, 26 Feb 2024 11:25:22 +0000
@@ -78,15 +78,12 @@ Co-authored-by: Gareth J. Greenaway <gareth@saltstack.com>
 Co-authored-by: Alexander Graul <agraul@suse.com>
 ---
  .../integration/externalapi/test_venafiapi.py |  10 +-
- tests/integration/modules/test_cmdmod.py      | 634 ------------------
- tests/integration/modules/test_cp.py          |  24 +-
+ tests/integration/modules/test_cmdmod.py      | 730 ------------------
  tests/integration/modules/test_timezone.py    |   3 +
  tests/integration/pillar/test_git_pillar.py   |   3 +
- tests/integration/ssh/test_state.py           |  47 --
  tests/pytests/functional/cache/test_consul.py |   4 +
  tests/pytests/functional/cache/test_mysql.py  |   4 +
  .../functional/fileserver/hgfs/test_hgfs.py   |   2 +
- .../pytests/functional/modules/test_cmdmod.py | 561 ++++++++++++++++
  .../functional/modules/test_dockermod.py      |   4 +
  .../pytests/functional/modules/test_swarm.py  |   5 +
  .../pytests/functional/modules/test_system.py |   3 +
@@ -98,41 +95,32 @@ Co-authored-by: Alexander Graul <agraul@suse.com>
  .../functional/states/rabbitmq/test_user.py   |   4 +
  .../functional/states/rabbitmq/test_vhost.py  |   4 +
  .../functional/states/test_docker_network.py  |   5 +
- tests/pytests/functional/states/test_pkg.py   |   6 +-
- .../integration/cli/test_syndic_eauth.py      |   3 +
+ tests/pytests/functional/states/test_pkg.py   |  21 +-
+ .../integration/cli/test_syndic_eauth.py      |   5 +
  .../integration/daemons/test_memory_leak.py   |   4 +
  .../integration/modules/test_cmdmod.py        |  93 +++
  .../pytests/integration/modules/test_virt.py  |   4 +
  tests/pytests/integration/ssh/test_log.py     |   3 +
- tests/pytests/integration/ssh/test_master.py  |   5 +
+ tests/pytests/integration/ssh/test_master.py  |   4 +
  .../integration/ssh/test_py_versions.py       |   3 +
  .../pytests/integration/ssh/test_ssh_setup.py |   2 +
  .../scenarios/compat/test_with_versions.py    |   4 +
  .../multimaster/test_failover_master.py       |   3 +
- tests/pytests/scenarios/setup/test_install.py |   6 +
- tests/pytests/unit/modules/test_aptpkg.py     |  12 +-
- .../pytests/unit/modules/test_linux_sysctl.py |   8 +-
- tests/pytests/unit/modules/test_win_ip.py     |   4 +-
- tests/pytests/unit/test_master.py             |   2 +-
- tests/pytests/unit/test_minion.py             |   4 +-
- tests/pytests/unit/utils/event/test_event.py  |  24 +-
+ tests/pytests/scenarios/setup/test_install.py |   5 +
  tests/unit/modules/test_boto_apigateway.py    |   1 +
  .../unit/modules/test_boto_cognitoidentity.py |   1 +
  .../modules/test_boto_elasticsearch_domain.py |   1 +
  tests/unit/modules/test_boto_lambda.py        |   1 +
  tests/unit/modules/test_network.py            |   6 +-
- tests/unit/modules/test_nilrt_ip.py           |   4 +-
  tests/unit/modules/test_zcbuildout.py         |   2 +
- .../unit/netapi/rest_tornado/test_saltnado.py |  22 +-
  tests/unit/states/test_boto_apigateway.py     |   1 +
  .../unit/states/test_boto_cognitoidentity.py  |   1 +
  tests/unit/states/test_zcbuildout.py          |   1 +
- 50 files changed, 824 insertions(+), 741 deletions(-)
+ 39 files changed, 213 insertions(+), 751 deletions(-)
  delete mode 100644 tests/integration/modules/test_cmdmod.py
- create mode 100644 tests/pytests/functional/modules/test_cmdmod.py
 
 diff --git a/tests/integration/externalapi/test_venafiapi.py b/tests/integration/externalapi/test_venafiapi.py
-index ad08605430f..3ae1e3392d8 100644
+index 163d008c822..c75c15229d9 100644
 --- a/tests/integration/externalapi/test_venafiapi.py
 +++ b/tests/integration/externalapi/test_venafiapi.py
 @@ -13,6 +13,14 @@ from cryptography.hazmat.backends import default_backend
@@ -158,7 +146,7 @@ index ad08605430f..3ae1e3392d8 100644
  class VenafiTest(ShellCase):
      """
      Test the venafi runner
-@@ -86,7 +95,6 @@ class VenafiTest(ShellCase):
+@@ -83,7 +92,6 @@ class VenafiTest(ShellCase):
      @with_random_name
      @pytest.mark.slow_test
      def test_sign(self, name):
@@ -168,10 +156,10 @@ index ad08605430f..3ae1e3392d8 100644
  VQQHDAlTYWx0IExha2UxFDASBgNVBAoMC1ZlbmFmaSBJbmMuMRQwEgYDVQQLDAtJ
 diff --git a/tests/integration/modules/test_cmdmod.py b/tests/integration/modules/test_cmdmod.py
 deleted file mode 100644
-index 800111174f0..00000000000
+index 55dae4d9d51..00000000000
 --- a/tests/integration/modules/test_cmdmod.py
 +++ /dev/null
-@@ -1,634 +0,0 @@
+@@ -1,730 +0,0 @@
 -import os
 -import random
 -import sys
@@ -190,6 +178,16 @@ index 800111174f0..00000000000
 -AVAILABLE_PYTHON_EXECUTABLE = salt.utils.path.which_bin(
 -    ["python", "python2", "python2.6", "python2.7"]
 -)
+-
+-if sys.platform.startswith("win32"):
+-    SHELL = "cmd"
+-    PYTHON_SHELL = True
+-elif sys.platform.startswith(("freebsd", "openbsd")):
+-    SHELL = "/bin/sh"
+-    PYTHON_SHELL = True
+-else:
+-    SHELL = "/bin/bash"
+-    PYTHON_SHELL = True
 -
 -
 -@pytest.mark.windows_whitelisted
@@ -230,7 +228,7 @@ index 800111174f0..00000000000
 -        self.assertTrue(self.run_function("cmd.run", ["echo $SHELL"]))
 -        self.assertEqual(
 -            self.run_function(
--                "cmd.run", ["echo $SHELL", "shell={}".format(shell)], python_shell=True
+-                "cmd.run", ["echo $SHELL", f"shell={shell}"], python_shell=True
 -            ).rstrip(),
 -            shell,
 -        )
@@ -254,6 +252,18 @@ index 800111174f0..00000000000
 -        )
 -        self.assertEqual(
 -            self.run_function(
+-                "cmd.run", ["cat"], stdin="one\\ntwo", stdin_raw_newlines=False
+-            ),
+-            "one\ntwo",
+-        )
+-        self.assertEqual(
+-            self.run_function(
+-                "cmd.run", ["cat"], stdin="one\\ntwo", stdin_raw_newlines=True
+-            ),
+-            "one\\ntwo",
+-        )
+-        self.assertEqual(
+-            self.run_function(
 -                "cmd.run", ['echo "a=b" | sed -e s/=/:/g'], python_shell=True
 -            ),
 -            "a:b",
@@ -265,7 +275,9 @@ index 800111174f0..00000000000
 -        cmd.run_stdout
 -        """
 -        self.assertEqual(
--            self.run_function("cmd.run_stdout", ['echo "cheese"']).rstrip(),
+-            self.run_function(
+-                "cmd.run_stdout", ['echo "cheese"'], shell=SHELL
+-            ).rstrip(),
 -            "cheese" if not salt.utils.platform.is_windows() else '"cheese"',
 -        )
 -
@@ -274,16 +286,12 @@ index 800111174f0..00000000000
 -        """
 -        cmd.run_stderr
 -        """
--        if sys.platform.startswith(("freebsd", "openbsd")):
--            shell = "/bin/sh"
--        else:
--            shell = "/bin/bash"
 -
 -        self.assertEqual(
 -            self.run_function(
 -                "cmd.run_stderr",
--                ['echo "cheese" 1>&2', "shell={}".format(shell)],
--                python_shell=True,
+-                ['echo "cheese" 1>&2', f"shell={SHELL}"],
+-                python_shell=PYTHON_SHELL,
 -            ).rstrip(),
 -            "cheese" if not salt.utils.platform.is_windows() else '"cheese"',
 -        )
@@ -293,15 +301,11 @@ index 800111174f0..00000000000
 -        """
 -        cmd.run_all
 -        """
--        if sys.platform.startswith(("freebsd", "openbsd")):
--            shell = "/bin/sh"
--        else:
--            shell = "/bin/bash"
 -
 -        ret = self.run_function(
 -            "cmd.run_all",
--            ['echo "cheese" 1>&2', "shell={}".format(shell)],
--            python_shell=True,
+-            ['echo "cheese" 1>&2', f"shell={SHELL}"],
+-            python_shell=PYTHON_SHELL,
 -        )
 -        self.assertTrue("pid" in ret)
 -        self.assertTrue("retcode" in ret)
@@ -368,9 +372,10 @@ index 800111174f0..00000000000
 -            expected_stderr = "No such file or directory"
 -        ret = self.run_function(
 -            "cmd.run_all",
--            ["{} {}".format(func, random_file)],
+-            [f"{func} {random_file}"],
 -            success_stderr=[expected_stderr],
--            python_shell=True,
+-            shell=SHELL,
+-            python_shell=PYTHON_SHELL,
 -        )
 -
 -        self.assertTrue("retcode" in ret)
@@ -387,7 +392,8 @@ index 800111174f0..00000000000
 -        )
 -
 -    @pytest.mark.slow_test
--    def test_script(self):
+-    @pytest.mark.skip_on_windows
+-    def test_script_args_str(self):
 -        """
 -        cmd.script
 -        """
@@ -397,7 +403,19 @@ index 800111174f0..00000000000
 -        self.assertEqual(ret["stdout"], args)
 -
 -    @pytest.mark.slow_test
--    def test_script_query_string(self):
+-    @pytest.mark.skip_on_windows
+-    def test_script_args_list(self):
+-        """
+-        cmd.script
+-        """
+-        args = ["saltines", "crackers", "biscuits=yes"]
+-        script = "salt://script.py"
+-        ret = self.run_function("cmd.script", [script], args=args, saltenv="base")
+-        self.assertEqual(ret["stdout"], " ".join(args))
+-
+-    @pytest.mark.slow_test
+-    @pytest.mark.skip_on_windows
+-    def test_script_query_string_args_str(self):
 -        """
 -        cmd.script
 -        """
@@ -407,6 +425,18 @@ index 800111174f0..00000000000
 -        self.assertEqual(ret["stdout"], args)
 -
 -    @pytest.mark.slow_test
+-    @pytest.mark.skip_on_windows
+-    def test_script_query_string_args_list(self):
+-        """
+-        cmd.script
+-        """
+-        args = ["saltines", "crackers", "biscuits=yes"]
+-        script = "salt://script.py?saltenv=base"
+-        ret = self.run_function("cmd.script", [script], args=args, saltenv="base")
+-        self.assertEqual(ret["stdout"], " ".join(args))
+-
+-    @pytest.mark.slow_test
+-    @pytest.mark.skip_on_windows
 -    def test_script_retcode(self):
 -        """
 -        cmd.script_retcode
@@ -416,7 +446,8 @@ index 800111174f0..00000000000
 -        self.assertEqual(ret, 0)
 -
 -    @pytest.mark.slow_test
--    def test_script_cwd(self):
+-    @pytest.mark.skip_on_windows
+-    def test_script_cwd_args_str(self):
 -        """
 -        cmd.script with cwd
 -        """
@@ -429,7 +460,22 @@ index 800111174f0..00000000000
 -        self.assertEqual(ret["stdout"], args)
 -
 -    @pytest.mark.slow_test
--    def test_script_cwd_with_space(self):
+-    @pytest.mark.skip_on_windows
+-    def test_script_cwd_args_list(self):
+-        """
+-        cmd.script with cwd
+-        """
+-        tmp_cwd = tempfile.mkdtemp(dir=RUNTIME_VARS.TMP)
+-        args = ["saltines", "crackers", "biscuits=yes"]
+-        script = "salt://script.py"
+-        ret = self.run_function(
+-            "cmd.script", [script], args=args, cwd=tmp_cwd, saltenv="base"
+-        )
+-        self.assertEqual(ret["stdout"], " ".join(args))
+-
+-    @pytest.mark.slow_test
+-    @pytest.mark.skip_on_windows
+-    def test_script_cwd_with_space_args_str(self):
 -        """
 -        cmd.script with cwd
 -        """
@@ -445,6 +491,25 @@ index 800111174f0..00000000000
 -        )
 -        self.assertEqual(ret["stdout"], args)
 -
+-    @pytest.mark.slow_test
+-    @pytest.mark.skip_on_windows
+-    def test_script_cwd_with_space_args_list(self):
+-        """
+-        cmd.script with cwd
+-        """
+-        tmp_cwd = "{}{}test 2".format(
+-            tempfile.mkdtemp(dir=RUNTIME_VARS.TMP), os.path.sep
+-        )
+-        os.mkdir(tmp_cwd)
+-
+-        args = ["saltines", "crackers", "biscuits=yes"]
+-        script = "salt://script.py"
+-        ret = self.run_function(
+-            "cmd.script", [script], args=args, cwd=tmp_cwd, saltenv="base"
+-        )
+-        self.assertEqual(ret["stdout"], " ".join(args))
+-
+-    @pytest.mark.skip_if_not_root
 -    @pytest.mark.destructive_test
 -    def test_tty(self):
 -        """
@@ -467,6 +532,17 @@ index 800111174f0..00000000000
 -        self.assertIsInstance(cmd_run, str)
 -        self.assertEqual(cmd_which.rstrip(), cmd_run.rstrip())
 -
+-    @pytest.mark.skip_unless_on_windows
+-    def test_which_win(self):
+-        """
+-        cmd.which
+-        """
+-        cmd_which = self.run_function("cmd.which", ["cmd"])
+-        self.assertIsInstance(cmd_which, str)
+-        cmd_run = self.run_function("cmd.run", ["where cmd"])
+-        self.assertIsInstance(cmd_run, str)
+-        self.assertEqual(cmd_which.rstrip().lower(), cmd_run.rstrip().lower())
+-
 -    @pytest.mark.skip_on_windows
 -    @pytest.mark.skip_if_binaries_missing("which")
 -    def test_which_bin(self):
@@ -476,6 +552,15 @@ index 800111174f0..00000000000
 -        cmds = ["pip3", "pip2", "pip", "pip-python"]
 -        ret = self.run_function("cmd.which_bin", [cmds])
 -        self.assertTrue(os.path.split(ret)[1] in cmds)
+-
+-    @pytest.mark.skip_unless_on_windows
+-    def test_which_bin_win(self):
+-        """
+-        cmd.which_bin
+-        """
+-        cmds = ["python.exe", "find.exe", "where.exe", "findstr.exe"]
+-        ret = self.run_function("cmd.which_bin", [cmds])
+-        self.assertTrue(os.path.split(ret)[1].lower() in cmds)
 -
 -    @pytest.mark.slow_test
 -    def test_has_exec(self):
@@ -550,11 +635,12 @@ index 800111174f0..00000000000
 -        """
 -        cmd.run with quoted command
 -        """
--        cmd = """echo 'SELECT * FROM foo WHERE bar="baz"' """
--        expected_result = 'SELECT * FROM foo WHERE bar="baz"'
 -        if salt.utils.platform.is_windows():
--            expected_result = "'SELECT * FROM foo WHERE bar=\"baz\"'"
--        result = self.run_function("cmd.run_stdout", [cmd]).strip()
+-            cmd = """echo SELECT * FROM foo WHERE bar="baz" """
+-        else:
+-            cmd = """echo 'SELECT * FROM foo WHERE bar="baz"' """
+-        expected_result = 'SELECT * FROM foo WHERE bar="baz"'
+-        result = self.run_function("cmd.run_stdout", [cmd], shell=SHELL).strip()
 -        self.assertEqual(result, expected_result)
 -
 -    @pytest.mark.skip_if_not_root
@@ -566,9 +652,12 @@ index 800111174f0..00000000000
 -        cmd = """echo 'SELECT * FROM foo WHERE bar="baz"' """
 -        expected_result = 'SELECT * FROM foo WHERE bar="baz"'
 -        result = self.run_function(
--            "cmd.run_all", [cmd], runas=RUNTIME_VARS.RUNNING_TESTS_USER
+-            "cmd.run_all",
+-            [cmd],
+-            python_shell=True,
+-            runas=RUNTIME_VARS.RUNNING_TESTS_USER,
 -        )
--        errmsg = "The command returned: {}".format(result)
+-        errmsg = f"The command returned: {result}"
 -        self.assertEqual(result["retcode"], 0, errmsg)
 -        self.assertEqual(result["stdout"], expected_result, errmsg)
 -
@@ -583,12 +672,20 @@ index 800111174f0..00000000000
 -        """
 -        cmd = "echo $(id -u)"
 -
--        root_id = self.run_function("cmd.run_stdout", [cmd])
+-        root_id = self.run_function("cmd.run_stdout", [cmd], python_shell=True)
 -        runas_root_id = self.run_function(
--            "cmd.run_stdout", [cmd], runas=RUNTIME_VARS.RUNNING_TESTS_USER
+-            "cmd.run_stdout",
+-            [cmd],
+-            python_shell=True,
+-            runas=RUNTIME_VARS.RUNNING_TESTS_USER,
 -        )
 -        with self._ensure_user_exists(self.runas_usr):
--            user_id = self.run_function("cmd.run_stdout", [cmd], runas=self.runas_usr)
+-            user_id = self.run_function(
+-                "cmd.run_stdout",
+-                [cmd],
+-                python_shell=True,
+-                runas=self.runas_usr,
+-            )
 -
 -        self.assertNotEqual(user_id, root_id)
 -        self.assertNotEqual(user_id, runas_root_id)
@@ -677,9 +774,9 @@ index 800111174f0..00000000000
 -        """
 -        with self._ensure_user_exists(self.runas_usr):
 -            out = self.run_function(
--                "cmd.run", ["env"], runas=self.runas_usr
+-                "cmd.run", ["env"], runas=self.runas_usr, cwd="/tmp"
 -            ).splitlines()
--        self.assertIn("USER={}".format(self.runas_usr), out)
+-        self.assertIn(f"USER={self.runas_usr}", out)
 -
 -    @pytest.mark.skip_if_binaries_missing("sleep", reason="sleep cmd not installed")
 -    def test_timeout(self):
@@ -713,28 +810,34 @@ index 800111174f0..00000000000
 -        error_command = ["thiscommanddoesnotexist"]
 -
 -        # cmd.run
--        out = self.run_function("cmd.run", ls_command, hide_output=True)
+-        out = self.run_function("cmd.run", ls_command, shell=SHELL, hide_output=True)
 -        self.assertEqual(out, "")
 -
 -        # cmd.shell
--        out = self.run_function("cmd.shell", ls_command, hide_output=True)
+-        out = self.run_function("cmd.shell", ls_command, shell=SHELL, hide_output=True)
 -        self.assertEqual(out, "")
 -
 -        # cmd.run_stdout
--        out = self.run_function("cmd.run_stdout", ls_command, hide_output=True)
+-        out = self.run_function(
+-            "cmd.run_stdout", ls_command, shell=SHELL, hide_output=True
+-        )
 -        self.assertEqual(out, "")
 -
 -        # cmd.run_stderr
--        out = self.run_function("cmd.shell", error_command, hide_output=True)
+-        out = self.run_function("cmd.shell", ls_command, shell=SHELL, hide_output=True)
 -        self.assertEqual(out, "")
 -
 -        # cmd.run_all (command should have produced stdout)
--        out = self.run_function("cmd.run_all", ls_command, hide_output=True)
+-        out = self.run_function(
+-            "cmd.run_all", ls_command, shell=SHELL, hide_output=True
+-        )
 -        self.assertEqual(out["stdout"], "")
 -        self.assertEqual(out["stderr"], "")
 -
--        # cmd.run_all (command should have produced stderr)
--        out = self.run_function("cmd.run_all", error_command, hide_output=True)
+-        # cmd.run_all (command should not have produced output)
+-        out = self.run_function(
+-            "cmd.run_all", error_command, shell=SHELL, hide_output=True
+-        )
 -        self.assertEqual(out["stdout"], "")
 -        self.assertEqual(out["stderr"], "")
 -
@@ -765,126 +868,52 @@ index 800111174f0..00000000000
 -        """
 -        Ensure that nt.environ is used properly with cmd.run*
 -        """
+-        # Windows environment variable names are case-insensitive. The
+-        # original assertion ("both ``abc=123`` and ``ABC=456`` survive")
+-        # depended on Python <=3.10's subprocess passing an unsorted env
+-        # block straight through to ``CreateProcessW``. Starting in 3.11
+-        # cpython sorts the env block case-insensitively before handing it
+-        # to the Win32 API (which is what the API has always required), so
+-        # the case-variant duplicate is dropped and only one of the two
+-        # entries reaches the child. Assert the behaviour Windows actually
+-        # guarantees: salt's ``env=`` override is applied, and the value
+-        # the child sees for the key (case-folded) is one of the two we
+-        # asked for.
 -        out = self.run_function(
--            "cmd.run", ["set"], env={"abc": "123", "ABC": "456"}
+-            "cmd.run", ["set"], shell=SHELL, env={"abc": "123", "ABC": "456"}
 -        ).splitlines()
--        self.assertIn("abc=123", out)
--        self.assertIn("ABC=456", out)
--
--    @pytest.mark.slow_test
--    @pytest.mark.skip_unless_on_windows(reason="Minion is not Windows")
--    def test_windows_powershell_script_args(self):
--        """
--        Ensure that powershell processes inline script in args
--        """
--        val = "i like cheese"
--        args = (
--            '-SecureString (ConvertTo-SecureString -String "{}" -AsPlainText -Force)'
--            " -ErrorAction Stop".format(val)
+-        matches = [line for line in out if line.lower().startswith("abc=")]
+-        self.assertTrue(
+-            matches,
+-            f"Expected an ABC/abc environment entry in cmd.run output, got: {out!r}",
 -        )
--        script = "salt://issue-56195/test.ps1"
--        ret = self.run_function(
--            "cmd.script", [script], args=args, shell="powershell", saltenv="base"
--        )
--        self.assertEqual(ret["stdout"], val)
--
--    @pytest.mark.slow_test
--    @pytest.mark.skip_unless_on_windows(reason="Minion is not Windows")
--    @pytest.mark.skip_if_binaries_missing("pwsh")
--    def test_windows_powershell_script_args_pwsh(self):
--        """
--        Ensure that powershell processes inline script in args with powershell
--        core
--        """
--        val = "i like cheese"
--        args = (
--            '-SecureString (ConvertTo-SecureString -String "{}" -AsPlainText -Force)'
--            " -ErrorAction Stop".format(val)
--        )
--        script = "salt://issue-56195/test.ps1"
--        ret = self.run_function(
--            "cmd.script", [script], args=args, shell="pwsh", saltenv="base"
--        )
--        self.assertEqual(ret["stdout"], val)
-diff --git a/tests/integration/modules/test_cp.py b/tests/integration/modules/test_cp.py
-index ad7538b4ba8..cd3e4c2f5ad 100644
---- a/tests/integration/modules/test_cp.py
-+++ b/tests/integration/modules/test_cp.py
-@@ -234,9 +234,9 @@ class CPModuleTest(ModuleCase):
-         self.run_function("cp.get_url", ["https://repo.saltproject.io/index.html", tgt])
-         with salt.utils.files.fopen(tgt, "r") as instructions:
-             data = salt.utils.stringutils.to_unicode(instructions.read())
--        self.assertIn("Bootstrap", data)
--        self.assertIn("Debian", data)
--        self.assertIn("Windows", data)
-+        self.assertIn("Salt Project", data)
-+        self.assertIn("Package", data)
-+        self.assertIn("Repo", data)
-         self.assertNotIn("AYBABTU", data)
- 
-     @pytest.mark.slow_test
-@@ -250,9 +250,9 @@ class CPModuleTest(ModuleCase):
- 
-         with salt.utils.files.fopen(ret, "r") as instructions:
-             data = salt.utils.stringutils.to_unicode(instructions.read())
--        self.assertIn("Bootstrap", data)
--        self.assertIn("Debian", data)
--        self.assertIn("Windows", data)
-+        self.assertIn("Salt Project", data)
-+        self.assertIn("Package", data)
-+        self.assertIn("Repo", data)
-         self.assertNotIn("AYBABTU", data)
- 
-     @pytest.mark.slow_test
-@@ -273,9 +273,9 @@ class CPModuleTest(ModuleCase):
-             time.sleep(sleep)
-         if ret.find("HTTP 599") != -1:
-             raise Exception("https://repo.saltproject.io/index.html returned 599 error")
--        self.assertIn("Bootstrap", ret)
--        self.assertIn("Debian", ret)
--        self.assertIn("Windows", ret)
-+        self.assertIn("Salt Project", ret)
-+        self.assertIn("Package", ret)
-+        self.assertIn("Repo", ret)
-         self.assertNotIn("AYBABTU", ret)
- 
-     @pytest.mark.slow_test
-@@ -346,9 +346,9 @@ class CPModuleTest(ModuleCase):
-         """
-         src = "https://repo.saltproject.io/index.html"
-         ret = self.run_function("cp.get_file_str", [src])
--        self.assertIn("Bootstrap", ret)
--        self.assertIn("Debian", ret)
--        self.assertIn("Windows", ret)
-+        self.assertIn("Salt Project", ret)
-+        self.assertIn("Package", ret)
-+        self.assertIn("Repo", ret)
-         self.assertNotIn("AYBABTU", ret)
- 
-     @pytest.mark.slow_test
+-        for entry in matches:
+-            _, _, value = entry.partition("=")
+-            self.assertIn(value, {"123", "456"})
 diff --git a/tests/integration/modules/test_timezone.py b/tests/integration/modules/test_timezone.py
-index 8d7180cbd13..c1dc8a7b73d 100644
+index c9894c61089..7af31d1fd35 100644
 --- a/tests/integration/modules/test_timezone.py
 +++ b/tests/integration/modules/test_timezone.py
-@@ -4,6 +4,7 @@ Integration tests for timezone module
- Linux and Solaris are supported
- """
+@@ -7,6 +7,7 @@ Linux and Solaris are supported
+ import subprocess
+ 
  import pytest
 +import os
  
+ import salt.utils.platform
  from tests.support.case import ModuleCase
- 
-@@ -15,6 +16,8 @@ except ImportError:
-     HAS_TZLOCAL = False
+@@ -29,7 +30,9 @@ def _check_systemctl():
+     return _check_systemctl.memo
  
  
 +INSIDE_CONTAINER = os.getenv("HOSTNAME", "") == "salt-test-container"
+ @pytest.mark.skipif(_check_systemctl(), reason="systemctl degraded")
 +@pytest.mark.skipif(INSIDE_CONTAINER, reason="No hwclock in a container")
  class TimezoneLinuxModuleTest(ModuleCase):
      def setUp(self):
          """
 diff --git a/tests/integration/pillar/test_git_pillar.py b/tests/integration/pillar/test_git_pillar.py
-index 68c14daaa15..5b4cbda95c9 100644
+index 67912d24ac4..1f0610025b1 100644
 --- a/tests/integration/pillar/test_git_pillar.py
 +++ b/tests/integration/pillar/test_git_pillar.py
 @@ -63,6 +63,7 @@ https://github.com/git/git/commit/6bc0cb5
@@ -907,66 +936,8 @@ index 68c14daaa15..5b4cbda95c9 100644
  ]
  
  
-diff --git a/tests/integration/ssh/test_state.py b/tests/integration/ssh/test_state.py
-index a9fd3e7f2d3..69245454e85 100644
---- a/tests/integration/ssh/test_state.py
-+++ b/tests/integration/ssh/test_state.py
-@@ -283,53 +283,6 @@ class SSHStateTest(SSHCase):
-         check_file = self.run_function("file.file_exists", [SSH_SLS_FILE], wipe=False)
-         self.assertTrue(check_file)
- 
--    @pytest.mark.slow_test
--    def test_state_running(self):
--        """
--        test state.running with salt-ssh
--        """
--
--        retval = []
--
--        def _run_in_background():
--            retval.append(self.run_function("state.sls", ["running"], wipe=False))
--
--        bg_thread = threading.Thread(target=_run_in_background)
--        bg_thread.start()
--
--        expected = 'The function "state.pkg" is running as'
--        state_ret = []
--        for _ in range(30):
--            if not bg_thread.is_alive():
--                continue
--            get_sls = self.run_function("state.running", wipe=False)
--            state_ret.append(get_sls)
--            if expected in " ".join(get_sls):
--                # We found the expected return
--                break
--            time.sleep(1)
--        else:
--            if not bg_thread.is_alive():
--                bg_failed_msg = "Failed to return clean data"
--                if retval and bg_failed_msg in retval.pop().get("_error", ""):
--                    pytest.skip("Background state run failed, skipping")
--            self.fail(
--                "Did not find '{}' in state.running return: {}".format(
--                    expected, state_ret
--                )
--            )
--
--        # make sure we wait until the earlier state is complete
--        future = time.time() + 120
--        while True:
--            if expected not in " ".join(self.run_function("state.running", wipe=False)):
--                break
--            if time.time() > future:
--                self.fail(
--                    "state.pkg is still running overtime. Test did not clean up"
--                    " correctly."
--                )
--
-     def tearDown(self):
-         """
-         make sure to clean up any old ssh directories
 diff --git a/tests/pytests/functional/cache/test_consul.py b/tests/pytests/functional/cache/test_consul.py
-index 3a38e495a93..c6e16d2588e 100644
+index 0a42913b6c2..14f9fa340d0 100644
 --- a/tests/pytests/functional/cache/test_consul.py
 +++ b/tests/pytests/functional/cache/test_consul.py
 @@ -1,4 +1,5 @@
@@ -975,13 +946,14 @@ index 3a38e495a93..c6e16d2588e 100644
  import socket
  import time
  
-@@ -13,9 +14,12 @@ docker = pytest.importorskip("docker")
+@@ -13,10 +14,13 @@ docker = pytest.importorskip("docker")
  
  log = logging.getLogger(__name__)
  
 +INSIDE_CONTAINER = os.getenv("HOSTNAME", "") == "salt-test-container"
 +
  pytestmark = [
+     pytest.mark.skip_on_fips_enabled_platform,
      pytest.mark.slow_test,
      pytest.mark.skip_if_binaries_missing("dockerd"),
 +    pytest.mark.skipif(INSIDE_CONTAINER, reason="Cannot run in a container"),
@@ -1024,586 +996,19 @@ index 571fe75e403..bfd927fd0fe 100644
  
  @pytest.fixture(scope="module")
  def configure_loader_modules(master_opts):
-diff --git a/tests/pytests/functional/modules/test_cmdmod.py b/tests/pytests/functional/modules/test_cmdmod.py
-new file mode 100644
-index 00000000000..d30b474c6d2
---- /dev/null
-+++ b/tests/pytests/functional/modules/test_cmdmod.py
-@@ -0,0 +1,561 @@
-+import os
-+import random
-+import sys
-+from contextlib import contextmanager
-+
-+import pytest
-+
-+import salt.config
-+import salt.utils.path
-+import salt.utils.platform
-+import salt.utils.user
-+from tests.support.helpers import SKIP_INITIAL_PHOTONOS_FAILURES, dedent
-+
-+pytestmark = [pytest.mark.windows_whitelisted]
-+
-+
-+@pytest.fixture(scope="module")
-+def cmdmod(modules):
-+    return modules.cmd
-+
-+
-+@pytest.fixture(scope="module")
-+def usermod(modules):
-+    return modules.user
-+
-+
-+@pytest.fixture(scope="module")
-+def available_python_executable():
-+    yield salt.utils.path.which_bin(["python", "python3"])
-+
-+
-+@pytest.fixture
-+def runas_usr():
-+    runas_usr = "nobody"
-+    if salt.utils.platform.is_darwin():
-+        runas_usr = "macsalttest"
-+    yield runas_usr
-+
-+
-+@pytest.fixture
-+def running_username():
-+    """
-+    Return the username that is running the code.
-+    """
-+    return salt.utils.user.get_user()
-+
-+
-+@pytest.fixture
-+def script_contents(state_tree):
-+    _contents = """
-+    #!/usr/bin/env python3
-+    import sys
-+    print(" ".join(sys.argv[1:]))
-+    """
-+
-+    with pytest.helpers.temp_file("script.py", _contents, state_tree):
-+        yield
-+
-+
-+@pytest.fixture
-+def issue_56195_test_ps1(state_tree):
-+    _contents = """
-+    [CmdLetBinding()]
-+    Param(
-+      [SecureString] $SecureString
-+    )
-+    $Credential = New-Object System.Net.NetworkCredential("DummyId", $SecureString)
-+    $Credential.Password
-+    """
-+
-+    with pytest.helpers.temp_file("issue_56195_test.ps1", _contents, state_tree):
-+        yield
-+
-+
-+@contextmanager
-+def _ensure_user_exists(name, usermod):
-+    if name in usermod.info(name).values():
-+        # User already exists; don't touch
-+        yield
-+    else:
-+        # Need to create user for test
-+        usermod.add(name)
-+        try:
-+            yield
-+        finally:
-+            usermod.delete(name, remove=True)
-+
-+
-+@pytest.mark.slow_test
-+def test_run(cmdmod):
-+    """
-+    cmd.run
-+    """
-+    shell = os.environ.get("SHELL")
-+    if shell is None:
-+        # Failed to get the SHELL var, don't run
-+        pytest.skip("Unable to get the SHELL environment variable")
-+
-+    assert cmdmod.run("echo $SHELL")
-+    assert cmdmod.run("echo $SHELL", shell=shell, python_shell=True).rstrip() == shell
-+    assert cmdmod.run("ls / | grep etc", python_shell=True) == "etc"
-+    assert (
-+        cmdmod.run(
-+            'echo {{grains.id}} | awk "{print $1}"',
-+            template="jinja",
-+            python_shell=True,
-+        )
-+        == "func-tests-minion"
-+    )
-+    assert cmdmod.run("grep f", stdin="one\ntwo\nthree\nfour\nfive\n") == "four\nfive"
-+    assert cmdmod.run('echo "a=b" | sed -e s/=/:/g', python_shell=True) == "a:b"
-+
-+
-+@pytest.mark.slow_test
-+def test_stdout(cmdmod):
-+    """
-+    cmd.run_stdout
-+    """
-+    assert (
-+        cmdmod.run_stdout('echo "cheese"').rstrip() == "cheese"
-+        if not salt.utils.platform.is_windows()
-+        else '"cheese"'
-+    )
-+
-+
-+@pytest.mark.slow_test
-+def test_stderr(cmdmod):
-+    """
-+    cmd.run_stderr
-+    """
-+    if sys.platform.startswith(("freebsd", "openbsd")):
-+        shell = "/bin/sh"
-+    else:
-+        shell = "/bin/bash"
-+
-+    assert (
-+        cmdmod.run_stderr(
-+            'echo "cheese" 1>&2',
-+            shell=shell,
-+            python_shell=True,
-+        ).rstrip()
-+        == "cheese"
-+        if not salt.utils.platform.is_windows()
-+        else '"cheese"'
-+    )
-+
-+
-+@pytest.mark.slow_test
-+def test_run_all(cmdmod):
-+    """
-+    cmd.run_all
-+    """
-+    if sys.platform.startswith(("freebsd", "openbsd")):
-+        shell = "/bin/sh"
-+    else:
-+        shell = "/bin/bash"
-+
-+    ret = cmdmod.run_all(
-+        'echo "cheese" 1>&2',
-+        shell=shell,
-+        python_shell=True,
-+    )
-+    assert "pid" in ret
-+    assert "retcode" in ret
-+    assert "stdout" in ret
-+    assert "stderr" in ret
-+    assert isinstance(ret.get("pid"), int)
-+    assert isinstance(ret.get("retcode"), int)
-+    assert isinstance(ret.get("stdout"), str)
-+    assert isinstance(ret.get("stderr"), str)
-+    assert (
-+        ret.get("stderr").rstrip() == "cheese"
-+        if not salt.utils.platform.is_windows()
-+        else '"cheese"'
-+    )
-+
-+
-+@pytest.mark.slow_test
-+def test_retcode(cmdmod):
-+    """
-+    cmd.retcode
-+    """
-+    assert cmdmod.retcode("exit 0", python_shell=True) == 0
-+    assert cmdmod.retcode("exit 1", python_shell=True) == 1
-+
-+
-+@pytest.mark.slow_test
-+def test_run_all_with_success_retcodes(cmdmod):
-+    """
-+    cmd.run with success_retcodes
-+    """
-+    ret = cmdmod.run_all("exit 42", success_retcodes=[42], python_shell=True)
-+
-+    assert "retcode" in ret
-+    assert ret.get("retcode") == 0
-+
-+
-+@pytest.mark.slow_test
-+def test_retcode_with_success_retcodes(cmdmod):
-+    """
-+    cmd.run with success_retcodes
-+    """
-+    ret = cmdmod.retcode("exit 42", success_retcodes=[42], python_shell=True)
-+
-+    assert ret == 0
-+
-+
-+@pytest.mark.slow_test
-+def test_run_all_with_success_stderr(cmdmod, tmp_path):
-+    """
-+    cmd.run with success_retcodes
-+    """
-+    random_file = str(tmp_path / f"{random.random()}")
-+
-+    if salt.utils.platform.is_windows():
-+        func = "type"
-+        expected_stderr = "cannot find the file specified"
-+    else:
-+        func = "cat"
-+        expected_stderr = "No such file or directory"
-+    ret = cmdmod.run_all(
-+        f"{func} {random_file}",
-+        success_stderr=[expected_stderr],
-+        python_shell=True,
-+    )
-+
-+    assert "retcode" in ret
-+    assert ret.get("retcode") == 0
-+
-+
-+@pytest.mark.slow_test
-+def test_script(cmdmod, script_contents):
-+    """
-+    cmd.script
-+    """
-+    args = "saltines crackers biscuits=yes"
-+    script = "salt://script.py"
-+    ret = cmdmod.script(script, args, saltenv="base")
-+    assert ret["stdout"] == args
-+
-+
-+@pytest.mark.slow_test
-+def test_script_query_string(cmdmod, script_contents):
-+    """
-+    cmd.script
-+    """
-+    args = "saltines crackers biscuits=yes"
-+    script = "salt://script.py?saltenv=base"
-+    ret = cmdmod.script(script, args, saltenv="base")
-+    assert ret["stdout"] == args
-+
-+
-+@pytest.mark.slow_test
-+def test_script_retcode(cmdmod, script_contents):
-+    """
-+    cmd.script_retcode
-+    """
-+    script = "salt://script.py"
-+    ret = cmdmod.script_retcode(script, saltenv="base")
-+    assert ret == 0
-+
-+
-+@pytest.mark.slow_test
-+def test_script_cwd(cmdmod, script_contents, tmp_path):
-+    """
-+    cmd.script with cwd
-+    """
-+    tmp_cwd = str(tmp_path)
-+    args = "saltines crackers biscuits=yes"
-+    script = "salt://script.py"
-+    ret = cmdmod.script(script, args, cwd=tmp_cwd, saltenv="base")
-+    assert ret["stdout"] == args
-+
-+
-+@pytest.mark.slow_test
-+def test_script_cwd_with_space(cmdmod, script_contents, tmp_path):
-+    """
-+    cmd.script with cwd
-+    """
-+    tmp_cwd = str(tmp_path / "test 2")
-+    os.mkdir(tmp_cwd)
-+
-+    args = "saltines crackers biscuits=yes"
-+    script = "salt://script.py"
-+    ret = cmdmod.script(script, args, cwd=tmp_cwd, saltenv="base")
-+    assert ret["stdout"] == args
-+
-+
-+@pytest.mark.destructive_test
-+def test_tty(cmdmod):
-+    """
-+    cmd.tty
-+    """
-+    for tty in ("tty0", "pts3"):
-+        if os.path.exists(os.path.join("/dev", tty)):
-+            ret = cmdmod.tty(tty, "apply salt liberally")
-+            assert "Success" in ret
-+
-+
-+@pytest.mark.skip_on_windows
-+@pytest.mark.skip_if_binaries_missing("which")
-+def test_which(cmdmod):
-+    """
-+    cmd.which
-+    """
-+    cmd_which = cmdmod.which("cat")
-+    assert isinstance(cmd_which, str)
-+    cmd_run = cmdmod.run("which cat")
-+    assert isinstance(cmd_run, str)
-+    assert cmd_which.rstrip() == cmd_run.rstrip()
-+
-+
-+@pytest.mark.skip_on_windows
-+@pytest.mark.skip_if_binaries_missing("which")
-+def test_which_bin(cmdmod):
-+    """
-+    cmd.which_bin
-+    """
-+    cmds = ["pip3", "pip2", "pip", "pip-python"]
-+    ret = cmdmod.which_bin(cmds)
-+    assert os.path.split(ret)[1] in cmds
-+
-+
-+@pytest.mark.slow_test
-+def test_has_exec(cmdmod, available_python_executable):
-+    """
-+    cmd.has_exec
-+    """
-+    assert cmdmod.has_exec(available_python_executable)
-+    assert not cmdmod.has_exec("alllfsdfnwieulrrh9123857ygf")
-+
-+
-+@pytest.mark.slow_test
-+def test_exec_code(cmdmod, available_python_executable):
-+    """
-+    cmd.exec_code
-+    """
-+    code = dedent(
-+        """
-+               import sys
-+               sys.stdout.write('cheese')
-+           """
-+    )
-+    assert cmdmod.exec_code(available_python_executable, code).rstrip() == "cheese"
-+
-+
-+@pytest.mark.slow_test
-+def test_exec_code_with_single_arg(cmdmod, available_python_executable):
-+    """
-+    cmd.exec_code
-+    """
-+    code = dedent(
-+        """
-+               import sys
-+               sys.stdout.write(sys.argv[1])
-+           """
-+    )
-+    arg = "cheese"
-+    assert cmdmod.exec_code(available_python_executable, code, args=arg).rstrip() == arg
-+
-+
-+@pytest.mark.slow_test
-+def test_exec_code_with_multiple_args(cmdmod, available_python_executable):
-+    """
-+    cmd.exec_code
-+    """
-+    code = dedent(
-+        """
-+               import sys
-+               sys.stdout.write(sys.argv[1])
-+           """
-+    )
-+    arg = "cheese"
-+    assert (
-+        cmdmod.exec_code(available_python_executable, code, args=[arg, "test"]).rstrip()
-+        == arg
-+    )
-+
-+
-+@pytest.mark.slow_test
-+def test_quotes(cmdmod):
-+    """
-+    cmd.run with quoted command
-+    """
-+    cmd = """echo 'SELECT * FROM foo WHERE bar="baz"' """
-+    expected_result = 'SELECT * FROM foo WHERE bar="baz"'
-+    result = cmdmod.run_stdout(cmd).strip()
-+    assert result == expected_result
-+
-+
-+@pytest.mark.skip_if_not_root
-+@pytest.mark.skip_on_windows(reason="Skip on Windows, requires password")
-+def test_quotes_runas(cmdmod, running_username):
-+    """
-+    cmd.run with quoted command
-+    """
-+    cmd = """echo 'SELECT * FROM foo WHERE bar="baz"' """
-+    expected_result = 'SELECT * FROM foo WHERE bar="baz"'
-+    result = cmdmod.run_all(cmd, runas=running_username)
-+    errmsg = f"The command returned: {result}"
-+    assert result["retcode"] == 0, errmsg
-+    assert result["stdout"] == expected_result, errmsg
-+
-+
-+@pytest.mark.destructive_test
-+@pytest.mark.skip_if_not_root
-+@pytest.mark.skip_on_windows(reason="Skip on Windows, uses unix commands")
-+@pytest.mark.slow_test
-+def test_cwd_runas(cmdmod, usermod, runas_usr, tmp_path):
-+    """
-+    cmd.run should be able to change working directory correctly, whether
-+    or not runas is in use.
-+    """
-+    cmd = "pwd"
-+    tmp_cwd = str(tmp_path)
-+    os.chmod(tmp_cwd, 0o711)
-+
-+    cwd_normal = cmdmod.run_stdout(cmd, cwd=tmp_cwd).rstrip("\n")
-+    assert tmp_cwd == cwd_normal
-+
-+    with _ensure_user_exists(runas_usr, usermod):
-+        cwd_runas = cmdmod.run_stdout(cmd, cwd=tmp_cwd, runas=runas_usr).rstrip("\n")
-+    assert tmp_cwd == cwd_runas
-+
-+
-+@pytest.mark.destructive_test
-+@pytest.mark.skip_if_not_root
-+@pytest.mark.skip_unless_on_darwin(reason="Applicable to MacOS only")
-+@pytest.mark.slow_test
-+def test_runas_env(cmdmod, usermod, runas_usr):
-+    """
-+    cmd.run should be able to change working directory correctly, whether
-+    or not runas is in use.
-+    """
-+    with _ensure_user_exists(runas_usr, usermod):
-+        user_path = cmdmod.run_stdout('printf %s "$PATH"', runas=runas_usr)
-+    # XXX: Not sure of a better way. Environment starts out with
-+    # /bin:/usr/bin and should be populated by path helper and the bash
-+    # profile.
-+    assert "/bin:/usr/bin" != user_path
-+
-+
-+@pytest.mark.destructive_test
-+@pytest.mark.skip_if_not_root
-+@pytest.mark.skip_unless_on_darwin(reason="Applicable to MacOS only")
-+@pytest.mark.slow_test
-+def test_runas_complex_command_bad_cwd(cmdmod, usermod, runas_usr, tmp_path):
-+    """
-+    cmd.run should not accidentally run parts of a complex command when
-+    given a cwd which cannot be used by the user the command is run as.
-+    Due to the need to use `su -l` to login to another user on MacOS, we
-+    cannot cd into directories that the target user themselves does not
-+    have execute permission for. To an extent, this test is testing that
-+    buggy behaviour, but its purpose is to ensure that the greater bug of
-+    running commands after failing to cd does not occur.
-+    """
-+    tmp_cwd = str(tmp_path)
-+    os.chmod(tmp_cwd, 0o700)
-+
-+    with _ensure_user_exists(runas_usr, usermod):
-+        cmd_result = cmdmod.run_all(
-+            'pwd; pwd; : $(echo "You have failed the test" >&2)',
-+            cwd=tmp_cwd,
-+            runas=runas_usr,
-+        )
-+
-+    assert "" == cmd_result["stdout"]
-+    assert "You have failed the test" not in cmd_result["stderr"]
-+    assert 0 != cmd_result["retcode"]
-+
-+
-+@SKIP_INITIAL_PHOTONOS_FAILURES
-+@pytest.mark.skip_on_windows
-+@pytest.mark.skip_if_not_root
-+@pytest.mark.destructive_test
-+@pytest.mark.slow_test
-+def test_runas(cmdmod, usermod, runas_usr):
-+    """
-+    Ensure that the env is the runas user's
-+    """
-+    with _ensure_user_exists(runas_usr, usermod):
-+        out = cmdmod.run("env", runas=runas_usr).splitlines()
-+    assert f"USER={runas_usr}" in out
-+
-+
-+@pytest.mark.skip_if_binaries_missing("sleep", reason="sleep cmd not installed")
-+def test_timeout(cmdmod):
-+    """
-+    cmd.run trigger timeout
-+    """
-+    out = cmdmod.run("sleep 2 && echo hello", timeout=1, python_shell=True)
-+    assert "Timed out" in out
-+
-+
-+@pytest.mark.skip_if_binaries_missing("sleep", reason="sleep cmd not installed")
-+def test_timeout_success(cmdmod):
-+    """
-+    cmd.run sufficient timeout to succeed
-+    """
-+    out = cmdmod.run("sleep 1 && echo hello", timeout=2, python_shell=True)
-+    assert out == "hello"
-+
-+
-+@pytest.mark.slow_test
-+def test_cmd_run_whoami(cmdmod, running_username):
-+    """
-+    test return of whoami
-+    """
-+    if not salt.utils.platform.is_windows():
-+        user = running_username
-+    else:
-+        user = salt.utils.user.get_specific_user()
-+    if user.startswith("sudo_"):
-+        user = user.replace("sudo_", "")
-+    cmd = cmdmod.run("whoami")
-+    assert user.lower() == cmd.lower()
-+
-+
-+@pytest.mark.skip_unless_on_windows(reason="Minion is not Windows")
-+@pytest.mark.slow_test
-+def test_windows_env_handling(cmdmod):
-+    """
-+    Ensure that nt.environ is used properly with cmd.run*
-+    """
-+    out = cmdmod.run("set", env={"abc": "123", "ABC": "456"}).splitlines()
-+    assert "abc=123" in out
-+    assert "ABC=456" in out
-+
-+
-+@pytest.mark.slow_test
-+@pytest.mark.skip_unless_on_windows(reason="Minion is not Windows")
-+def test_windows_powershell_script_args(cmdmod, issue_56195_test_ps1):
-+    """
-+    Ensure that powershell processes inline script in args
-+    """
-+    val = "i like cheese"
-+    args = (
-+        '-SecureString (ConvertTo-SecureString -String "{}" -AsPlainText -Force)'
-+        " -ErrorAction Stop".format(val)
-+    )
-+    script = "salt://issue_56195_test.ps1"
-+    ret = cmdmod.script(script, args=args, shell="powershell", saltenv="base")
-+    assert ret["stdout"] == val
-+
-+
-+@pytest.mark.slow_test
-+@pytest.mark.skip_unless_on_windows(reason="Minion is not Windows")
-+@pytest.mark.skip_if_binaries_missing("pwsh")
-+def test_windows_powershell_script_args_pwsh(cmdmod, issue_56195_test_ps1):
-+    """
-+    Ensure that powershell processes inline script in args with powershell
-+    core
-+    """
-+    val = "i like cheese"
-+    args = (
-+        '-SecureString (ConvertTo-SecureString -String "{}" -AsPlainText -Force)'
-+        " -ErrorAction Stop".format(val)
-+    )
-+    script = "salt://issue_56195_test.ps1"
-+    ret = cmdmod.script(script, args=args, shell="pwsh", saltenv="base")
-+    assert ret["stdout"] == val
 diff --git a/tests/pytests/functional/modules/test_dockermod.py b/tests/pytests/functional/modules/test_dockermod.py
-index 3c7bb25e461..a5b40869352 100644
+index 3fb9042034d..f19fd9df513 100644
 --- a/tests/pytests/functional/modules/test_dockermod.py
 +++ b/tests/pytests/functional/modules/test_dockermod.py
-@@ -2,6 +2,7 @@
- Integration tests for the docker_container states
+@@ -3,6 +3,7 @@ Integration tests for the docker_container states
  """
+ 
  import logging
 +import os
  
  import pytest
  from saltfactories.utils import random_string
-@@ -11,9 +12,12 @@ pytest.importorskip("docker")
+@@ -12,9 +13,12 @@ pytest.importorskip("docker")
  
  log = logging.getLogger(__name__)
  
@@ -1637,12 +1042,12 @@ index 8c0ce8cbd93..9dc70f5b3dc 100644
  
  # The swarm module need the docker-py library installed
 diff --git a/tests/pytests/functional/modules/test_system.py b/tests/pytests/functional/modules/test_system.py
-index 2dabaaebfad..3b669c46afd 100644
+index 12b0448ec1f..a48a989c7bc 100644
 --- a/tests/pytests/functional/modules/test_system.py
 +++ b/tests/pytests/functional/modules/test_system.py
-@@ -9,9 +9,12 @@ import pytest
- 
+@@ -12,9 +12,12 @@ import pytest
  import salt.utils.files
+ from salt.exceptions import CommandExecutionError
  
 +INSIDE_CONTAINER = os.getenv("HOSTNAME", "") == "salt-test-container"
 +
@@ -1828,7 +1233,7 @@ index a648d41854f..d6ac6901a25 100644
  
  
 diff --git a/tests/pytests/functional/states/test_docker_network.py b/tests/pytests/functional/states/test_docker_network.py
-index 16a78b13a4a..0da01ed8bac 100644
+index 4d18960899a..7037532d157 100644
 --- a/tests/pytests/functional/states/test_docker_network.py
 +++ b/tests/pytests/functional/states/test_docker_network.py
 @@ -1,5 +1,6 @@
@@ -1853,19 +1258,34 @@ index 16a78b13a4a..0da01ed8bac 100644
  
  
 diff --git a/tests/pytests/functional/states/test_pkg.py b/tests/pytests/functional/states/test_pkg.py
-index 0e82dc608ba..12318c996d1 100644
+index 0afb0bb3067..9c6273b2070 100644
 --- a/tests/pytests/functional/states/test_pkg.py
 +++ b/tests/pytests/functional/states/test_pkg.py
-@@ -64,7 +64,7 @@ def PKG_CAP_TARGETS(grains):
+@@ -84,22 +84,7 @@ def PKG_CAP_TARGETS(grains):
      _PKG_CAP_TARGETS = []
      if grains["os_family"] == "Suse":
          if grains["os"] == "SUSE":
--            _PKG_CAP_TARGETS = [("perl(ZNC)", "znc-perl")]
+-            _PKG_CAP_TARGETS = [("perl(YAML)", "perl-YAML")]
+-            # sudo zypper install 'perl(YAML)'
+-            # Loading repository data...
+-            # Reading installed packages...
+-            # 'perl(YAML)' not found in package names. Trying capabilities.
+-            # Resolving package dependencies...
+-            #
+-            # The following NEW package is going to be installed:
+-            #   perl-YAML
+-            #
+-            # 1 new package to install.
+-            # Overall download size: 85.3 KiB. Already cached: 0 B. After the operation, additional 183.3 KiB will be used.
+-            # Continue? [y/n/v/...? shows all options] (y):
+-
+-            # So, it just doesn't work here? skip it for now
+-            _PKG_CAP_TARGETS.clear()
 +            _PKG_CAP_TARGETS = [("perl(Error)", "perl-Error")]
      if not _PKG_CAP_TARGETS:
          pytest.skip("Capability not provided")
      return _PKG_CAP_TARGETS
-@@ -856,8 +856,8 @@ def test_pkg_cap_003_installed_multipkg_with_version(
+@@ -927,8 +912,8 @@ def test_pkg_cap_003_installed_multipkg_with_version(
      This is a destructive test as it installs and then removes two packages
      """
      target, realpkg = PKG_CAP_TARGETS[0]
@@ -1877,29 +1297,33 @@ index 0e82dc608ba..12318c996d1 100644
      # If this condition is False, we need to find new targets.
      # This needs to be able to test successful installation of packages.
 diff --git a/tests/pytests/integration/cli/test_syndic_eauth.py b/tests/pytests/integration/cli/test_syndic_eauth.py
-index 57e9c0a467a..218022b9e3c 100644
+index e1d159cdf91..c2188ca55dc 100644
 --- a/tests/pytests/integration/cli/test_syndic_eauth.py
 +++ b/tests/pytests/integration/cli/test_syndic_eauth.py
-@@ -1,4 +1,5 @@
+@@ -1,5 +1,8 @@
  import json
+ import logging
 +import os
- import pathlib
- import tempfile
++import pathlib
++import tempfile
  import time
-@@ -7,9 +8,11 @@ import pytest
  
+ import pytest
+@@ -9,10 +12,12 @@ from tests.conftest import CODE_DIR
  docker = pytest.importorskip("docker")
  
+ log = logging.getLogger(__name__)
 +INSIDE_CONTAINER = os.getenv("HOSTNAME", "") == "salt-test-container"
  
  pytestmark = [
      pytest.mark.core_test,
+     pytest.mark.timeout_unless_on_windows(600),
 +    pytest.mark.skipif(INSIDE_CONTAINER, reason="Cannot run in a container"),
  ]
  
  
 diff --git a/tests/pytests/integration/daemons/test_memory_leak.py b/tests/pytests/integration/daemons/test_memory_leak.py
-index 1b782760418..8157091c44e 100644
+index 44111647a04..c36a9b3704c 100644
 --- a/tests/pytests/integration/daemons/test_memory_leak.py
 +++ b/tests/pytests/integration/daemons/test_memory_leak.py
 @@ -1,3 +1,4 @@
@@ -1907,41 +1331,47 @@ index 1b782760418..8157091c44e 100644
  import time
  from multiprocessing import Manager, Process
  
-@@ -8,6 +9,8 @@ pytestmark = [
-     pytest.mark.slow_test,
+@@ -9,6 +10,8 @@ pytestmark = [
+     pytest.mark.timeout_unless_on_windows(360),
  ]
  
 +GITHUB_ACTIONS = bool(os.getenv("GITHUB_ACTIONS", False))
 +
  
  @pytest.fixture
- def testfile_path(tmp_path):
-@@ -45,6 +48,7 @@ def file_add_delete_sls(testfile_path, base_env_state_tree_root_dir):
- 
- 
+ def file_add_delete_sls(tmp_path, salt_master):
+@@ -43,6 +46,7 @@ def file_add_delete_sls(tmp_path, salt_master):
+ @pytest.mark.skip_on_fips_enabled_platform
+ @pytest.mark.skip_on_windows(reason="Windows is a spawning platform, won't work")
  @pytest.mark.skip_on_darwin(reason="MacOS is a spawning platform, won't work")
 +@pytest.mark.skipif(GITHUB_ACTIONS, reason="Test is failing in GitHub Actions")
  @pytest.mark.flaky(max_runs=4)
  def test_memory_leak(salt_cli, salt_minion, file_add_delete_sls):
      max_usg = None
 diff --git a/tests/pytests/integration/modules/test_cmdmod.py b/tests/pytests/integration/modules/test_cmdmod.py
-index 4e8ce5824ee..d9c326c3f0a 100644
+index f7a27779c68..c2b5df426eb 100644
 --- a/tests/pytests/integration/modules/test_cmdmod.py
 +++ b/tests/pytests/integration/modules/test_cmdmod.py
-@@ -1,5 +1,11 @@
+@@ -1,11 +1,17 @@
 +import logging
 +
  import pytest
  
+ import salt.utils.platform
+ 
 +import salt.utils.user
 +
+ pytestmark = [
+     pytest.mark.windows_whitelisted,
+ ]
+ 
 +log = logging.getLogger(__name__)
 +
  
  @pytest.fixture(scope="module")
  def non_root_account():
-@@ -7,6 +13,14 @@ def non_root_account():
-         yield account
+@@ -21,6 +27,14 @@ def shell():
+         return "bash"
  
  
 +@pytest.fixture
@@ -1953,9 +1383,9 @@ index 4e8ce5824ee..d9c326c3f0a 100644
 +
 +
  @pytest.mark.skip_if_not_root
- def test_exec_code_all(salt_call_cli, non_root_account):
+ def test_exec_code_all(salt_call_cli, non_root_account, shell):
      ret = salt_call_cli.run(
-@@ -22,3 +36,82 @@ def test_long_stdout(salt_cli, salt_minion):
+@@ -37,3 +51,82 @@ def test_long_stdout(salt_cli, salt_minion):
      )
      assert ret.returncode == 0
      assert len(ret.data.strip()) == len(echo_str)
@@ -2039,18 +1469,18 @@ index 4e8ce5824ee..d9c326c3f0a 100644
 +    assert ret.data["stdout"] == ""
 +    assert ret.data["stderr"] == ""
 diff --git a/tests/pytests/integration/modules/test_virt.py b/tests/pytests/integration/modules/test_virt.py
-index 57ec239c4e9..1b7f30154a7 100644
+index de31109152f..94d4864ef1c 100644
 --- a/tests/pytests/integration/modules/test_virt.py
 +++ b/tests/pytests/integration/modules/test_virt.py
-@@ -2,6 +2,7 @@
- Validate the virt module
+@@ -3,6 +3,7 @@ Validate the virt module
  """
+ 
  import logging
 +import os
  from numbers import Number
  from xml.etree import ElementTree
  
-@@ -14,9 +15,12 @@ docker = pytest.importorskip("docker")
+@@ -15,10 +16,13 @@ docker = pytest.importorskip("docker")
  
  log = logging.getLogger(__name__)
  
@@ -2058,74 +1488,24 @@ index 57ec239c4e9..1b7f30154a7 100644
 +
  pytestmark = [
      pytest.mark.slow_test,
+     pytest.mark.timeout_unless_on_windows(120),
      pytest.mark.skip_if_binaries_missing("docker"),
 +    pytest.mark.skipif(INSIDE_CONTAINER, reason="Cannot run in a container"),
  ]
  
  
 diff --git a/tests/pytests/integration/ssh/test_log.py b/tests/pytests/integration/ssh/test_log.py
-index e87c4a8581f..683feb8bd91 100644
+index b1c19b08255..caad389e6f0 100644
 --- a/tests/pytests/integration/ssh/test_log.py
 +++ b/tests/pytests/integration/ssh/test_log.py
-@@ -2,6 +2,7 @@
- Integration tests for salt-ssh logging
+@@ -3,6 +3,7 @@ Integration tests for salt-ssh logging
  """
+ 
  import logging
 +import os
  import time
  
  import pytest
-@@ -11,12 +12,14 @@ from tests.support.helpers import Keys
- 
- pytest.importorskip("docker")
- 
-+INSIDE_CONTAINER = os.getenv("HOSTNAME", "") == "salt-test-container"
- 
- log = logging.getLogger(__name__)
- 
- pytestmark = [
-     pytest.mark.slow_test,
-     pytest.mark.skip_if_binaries_missing("dockerd"),
-+    pytest.mark.skipif(INSIDE_CONTAINER, reason="Cannot run in a container"),
- ]
- 
- 
-diff --git a/tests/pytests/integration/ssh/test_master.py b/tests/pytests/integration/ssh/test_master.py
-index 31e318870cb..0c2f482cf9f 100644
---- a/tests/pytests/integration/ssh/test_master.py
-+++ b/tests/pytests/integration/ssh/test_master.py
-@@ -2,6 +2,8 @@
- Simple Smoke Tests for Connected SSH minions
- """
- 
-+import os
-+
- import pytest
- from saltfactories.utils.functional import StateResult
- 
-@@ -10,7 +12,10 @@ pytestmark = [
-     pytest.mark.skip_on_windows(reason="salt-ssh not available on Windows"),
- ]
- 
-+INSIDE_CONTAINER = os.getenv("HOSTNAME", "") == "salt-test-container"
-+
- 
-+@pytest.mark.skipif(INSIDE_CONTAINER, reason="No systemd in container.")
- @pytest.mark.skip_if_not_root
- def test_service(salt_ssh_cli, grains):
-     service = "cron"
-diff --git a/tests/pytests/integration/ssh/test_py_versions.py b/tests/pytests/integration/ssh/test_py_versions.py
-index 52ab819e808..71d4cfaa94e 100644
---- a/tests/pytests/integration/ssh/test_py_versions.py
-+++ b/tests/pytests/integration/ssh/test_py_versions.py
-@@ -2,6 +2,7 @@
- Integration tests for salt-ssh py_versions
- """
- import logging
-+import os
- import socket
- import time
- 
 @@ -12,12 +13,14 @@ from tests.support.helpers import Keys
  
  pytest.importorskip("docker")
@@ -2141,11 +1521,67 @@ index 52ab819e808..71d4cfaa94e 100644
  ]
  
  
+diff --git a/tests/pytests/integration/ssh/test_master.py b/tests/pytests/integration/ssh/test_master.py
+index 728e5c34eca..3065b3184e1 100644
+--- a/tests/pytests/integration/ssh/test_master.py
++++ b/tests/pytests/integration/ssh/test_master.py
+@@ -3,6 +3,7 @@ Simple Smoke Tests for Connected SSH minions
+ """
+ 
+ import subprocess
++import os
+ 
+ import packaging.version
+ import pytest
+@@ -16,6 +17,7 @@ pytestmark = [
+     pytest.mark.skip_on_windows(reason="salt-ssh not available on Windows"),
+ ]
+ 
++INSIDE_CONTAINER = os.getenv("HOSTNAME", "") == "salt-test-container"
+ 
+ def _check_systemctl():
+     if not hasattr(_check_systemctl, "memo"):
+@@ -42,6 +44,8 @@ def _check_python():
+     ) <= packaging.version.Version("3.10")
+ 
+ 
++
++@pytest.mark.skipif(INSIDE_CONTAINER, reason="No systemd in container.")
+ @pytest.mark.skip_if_not_root
+ @pytest.mark.skipif(_check_systemctl(), reason="systemctl degraded")
+ @pytest.mark.skipif(_check_python(), reason="System python less than 3.10")
+diff --git a/tests/pytests/integration/ssh/test_py_versions.py b/tests/pytests/integration/ssh/test_py_versions.py
+index 0f53fa609ed..c6773cc543a 100644
+--- a/tests/pytests/integration/ssh/test_py_versions.py
++++ b/tests/pytests/integration/ssh/test_py_versions.py
+@@ -3,6 +3,7 @@ Integration tests for salt-ssh py_versions
+ """
+ 
+ import logging
++import os
+ import socket
+ import time
+ 
+@@ -13,12 +14,14 @@ from tests.support.helpers import Keys
+ 
+ pytest.importorskip("docker")
+ 
++INSIDE_CONTAINER = os.getenv("HOSTNAME", "") == "salt-test-container"
+ 
+ log = logging.getLogger(__name__)
+ 
+ pytestmark = [
+     pytest.mark.slow_test,
+     pytest.mark.skip_if_binaries_missing("dockerd"),
++    pytest.mark.skipif(INSIDE_CONTAINER, reason="Cannot run in a container"),
+ ]
+ 
+ 
 diff --git a/tests/pytests/integration/ssh/test_ssh_setup.py b/tests/pytests/integration/ssh/test_ssh_setup.py
-index eddf31caccd..79b55ad90a5 100644
+index be3cfe0471d..30dd3b43b04 100644
 --- a/tests/pytests/integration/ssh/test_ssh_setup.py
 +++ b/tests/pytests/integration/ssh/test_ssh_setup.py
-@@ -17,12 +17,14 @@ from tests.support.helpers import Keys
+@@ -18,12 +18,14 @@ from tests.support.helpers import Keys
  
  pytest.importorskip("docker")
  
@@ -2161,18 +1597,18 @@ index eddf31caccd..79b55ad90a5 100644
  
  
 diff --git a/tests/pytests/scenarios/compat/test_with_versions.py b/tests/pytests/scenarios/compat/test_with_versions.py
-index 75a2b87f24c..498dd6a60de 100644
+index ef52df02198..746efa1a54b 100644
 --- a/tests/pytests/scenarios/compat/test_with_versions.py
 +++ b/tests/pytests/scenarios/compat/test_with_versions.py
-@@ -5,6 +5,7 @@
-     Test current salt master with older salt minions
+@@ -6,6 +6,7 @@
  """
+ 
  import logging
 +import os
  import pathlib
  
  import pytest
-@@ -18,6 +19,8 @@ docker = pytest.importorskip("docker")
+@@ -20,6 +21,8 @@ docker = pytest.importorskip("docker")
  
  log = logging.getLogger(__name__)
  
@@ -2181,7 +1617,7 @@ index 75a2b87f24c..498dd6a60de 100644
  
  pytestmark = [
      pytest.mark.slow_test,
-@@ -25,6 +28,7 @@ pytestmark = [
+@@ -27,6 +30,7 @@ pytestmark = [
      pytest.mark.skipif(
          salt.utils.platform.is_photonos() is True, reason="Skip on PhotonOS"
      ),
@@ -2190,10 +1626,10 @@ index 75a2b87f24c..498dd6a60de 100644
  
  
 diff --git a/tests/pytests/scenarios/failover/multimaster/test_failover_master.py b/tests/pytests/scenarios/failover/multimaster/test_failover_master.py
-index 6efecfb8334..9f6251a4d6f 100644
+index e996469789c..4e0bb49f6fd 100644
 --- a/tests/pytests/scenarios/failover/multimaster/test_failover_master.py
 +++ b/tests/pytests/scenarios/failover/multimaster/test_failover_master.py
-@@ -12,7 +12,10 @@ pytestmark = [
+@@ -14,7 +14,10 @@ pytestmark = [
  
  log = logging.getLogger(__name__)
  
@@ -2205,18 +1641,10 @@ index 6efecfb8334..9f6251a4d6f 100644
      """
      Verify https://docs.saltproject.io/en/latest/topics/tutorials/multimaster_pki.html
 diff --git a/tests/pytests/scenarios/setup/test_install.py b/tests/pytests/scenarios/setup/test_install.py
-index 48f1d5889f6..7664fda804e 100644
+index d565149dd24..42ebe7b17f7 100644
 --- a/tests/pytests/scenarios/setup/test_install.py
 +++ b/tests/pytests/scenarios/setup/test_install.py
-@@ -3,6 +3,7 @@ Tests for building and installing salt
- """
- import json
- import logging
-+import os
- import pathlib
- import re
- import sys
-@@ -16,11 +17,16 @@ from salt.modules.virtualenv_mod import KNOWN_BINARY_NAMES
+@@ -20,11 +20,16 @@ from salt.version import SaltStackVersion
  
  log = logging.getLogger(__name__)
  
@@ -2233,216 +1661,8 @@ index 48f1d5889f6..7664fda804e 100644
  ]
  
  
-diff --git a/tests/pytests/unit/modules/test_aptpkg.py b/tests/pytests/unit/modules/test_aptpkg.py
-index eb72447c3aa..6f0b905ef73 100644
---- a/tests/pytests/unit/modules/test_aptpkg.py
-+++ b/tests/pytests/unit/modules/test_aptpkg.py
-@@ -1360,17 +1360,17 @@ def test_call_apt_dpkg_lock():
-     ]
- 
-     cmd_mock = MagicMock(side_effect=cmd_side_effect)
--    cmd_call = (
-+    cmd_call = [
-         call(
-             ["dpkg", "-l", "python"],
--            env={},
--            ignore_retcode=False,
-             output_loglevel="quiet",
-             python_shell=True,
-+            env={},
-+            ignore_retcode=False,
-             username="Darth Vader",
-         ),
--    )
--    expected_calls = [cmd_call * 5]
-+    ]
-+    expected_calls = cmd_call * 5
- 
-     with patch.dict(
-         aptpkg.__salt__,
-@@ -1390,7 +1390,7 @@ def test_call_apt_dpkg_lock():
- 
-             # We should attempt to call the cmd 5 times
-             assert cmd_mock.call_count == 5
--            cmd_mock.has_calls(expected_calls)
-+            cmd_mock.assert_has_calls(expected_calls)
- 
- 
- def test_services_need_restart_checkrestart_missing():
-diff --git a/tests/pytests/unit/modules/test_linux_sysctl.py b/tests/pytests/unit/modules/test_linux_sysctl.py
-index 0bdd24039d7..6b0875bc460 100644
---- a/tests/pytests/unit/modules/test_linux_sysctl.py
-+++ b/tests/pytests/unit/modules/test_linux_sysctl.py
-@@ -215,7 +215,7 @@ def test_persist_no_conf_failure():
-         ):
-             with pytest.raises(CommandExecutionError):
-                 linux_sysctl.persist("net.ipv4.ip_forward", 42, config=None)
--    fopen_mock.called_once()
-+    fopen_mock.assert_called_once()
- 
- 
- def test_persist_no_conf_success():
-@@ -353,7 +353,7 @@ def test_persist_value_with_spaces_already_set(tmp_path):
-     """
-     config = str(tmp_path / "existing_sysctl_with_spaces.conf")
-     value = "|/usr/share/kdump-tools/dump-core %p %s %t %e"
--    config_file_content = "kernel.core_pattern = {}\n".format(value)
-+    config_file_content = f"kernel.core_pattern = {value}\n"
-     with fopen(config, "w", encoding="utf-8") as config_file:
-         config_file.write(config_file_content)
-     mock_run = MagicMock(return_value=value)
-@@ -383,7 +383,7 @@ def test_persist_value_with_spaces_already_configured(tmp_path):
-     """
-     config = str(tmp_path / "existing_sysctl_with_spaces.conf")
-     value = "|/usr/share/kdump-tools/dump-core %p %s %t %e"
--    config_file_content = "kernel.core_pattern = {}\n".format(value)
-+    config_file_content = f"kernel.core_pattern = {value}\n"
-     with fopen(config, "w", encoding="utf-8") as config_file:
-         config_file.write(config_file_content)
-     mock_run = MagicMock(return_value="")
-@@ -451,7 +451,7 @@ def test_persist_value_with_spaces_update_config(tmp_path):
-     assert os.path.isfile(config)
-     with fopen(config, encoding="utf-8") as config_file:
-         written = config_file.read()
--    assert written == "kernel.core_pattern = {}\n".format(value)
-+    assert written == f"kernel.core_pattern = {value}\n"
- 
- 
- def test_persist_value_with_spaces_new_file(tmp_path):
-diff --git a/tests/pytests/unit/modules/test_win_ip.py b/tests/pytests/unit/modules/test_win_ip.py
-index 38eb6b1ac5f..94a3fe7ca93 100644
---- a/tests/pytests/unit/modules/test_win_ip.py
-+++ b/tests/pytests/unit/modules/test_win_ip.py
-@@ -151,7 +151,7 @@ def test_enable():
-     ):
-         assert win_ip.enable("Ethernet")
- 
--    mock_cmd.called_once_with(
-+    mock_cmd.assert_called_once_with(
-         [
-             "netsh",
-             "interface",
-@@ -180,7 +180,7 @@ def test_disable():
-     ):
-         assert win_ip.disable("Ethernet")
- 
--    mock_cmd.called_once_with(
-+    mock_cmd.assert_called_once_with(
-         [
-             "netsh",
-             "interface",
-diff --git a/tests/pytests/unit/test_master.py b/tests/pytests/unit/test_master.py
-index d338307d1f8..679229066d4 100644
---- a/tests/pytests/unit/test_master.py
-+++ b/tests/pytests/unit/test_master.py
-@@ -61,7 +61,7 @@ def test_fileserver_duration():
-         end = time.time()
-         # Interval is equal to timeout so the _do_update method will be called
-         # one time.
--        update.called_once()
-+        update.assert_called_once()
-         # Timeout is 1 second
-         duration = end - start
-         if duration > 2 and salt.utils.platform.spawning_platform():
-diff --git a/tests/pytests/unit/test_minion.py b/tests/pytests/unit/test_minion.py
-index 740743194e4..a9e91742a2d 100644
---- a/tests/pytests/unit/test_minion.py
-+++ b/tests/pytests/unit/test_minion.py
-@@ -655,7 +655,9 @@ def test_gen_modules_executors(minion_opts):
-         with patch("salt.pillar.get_pillar", return_value=MockPillarCompiler()):
-             with patch("salt.loader.executors") as execmock:
-                 minion.gen_modules()
--        assert execmock.called_with(minion.opts, minion.functions)
-+        execmock.assert_called_with(
-+            minion.opts, functions=minion.functions, proxy=minion.proxy, context={}
-+        )
-     finally:
-         minion.destroy()
- 
-diff --git a/tests/pytests/unit/utils/event/test_event.py b/tests/pytests/unit/utils/event/test_event.py
-index e289e72dad0..f4b6c159996 100644
---- a/tests/pytests/unit/utils/event/test_event.py
-+++ b/tests/pytests/unit/utils/event/test_event.py
-@@ -38,7 +38,7 @@ def sock_dir(tmp_path):
- def _assert_got_event(evt, data, msg=None, expected_failure=False):
-     assert evt is not None, msg
-     for key in data:
--        assert key in evt, "{}: Key {} missing".format(msg, key)
-+        assert key in evt, f"{msg}: Key {key} missing"
-         assertMsg = "{0}: Key {1} value mismatch, {2} != {3}"
-         assertMsg = assertMsg.format(msg, key, data[key], evt[key])
-         if not expected_failure:
-@@ -59,8 +59,8 @@ def test_minion_event(sock_dir):
-         :10
-     ]
-     with salt.utils.event.MinionEvent(opts, listen=False) as me:
--        assert me.puburi == str(sock_dir / "minion_event_{}_pub.ipc".format(id_hash))
--        assert me.pulluri == str(sock_dir / "minion_event_{}_pull.ipc".format(id_hash))
-+        assert me.puburi == str(sock_dir / f"minion_event_{id_hash}_pub.ipc")
-+        assert me.pulluri == str(sock_dir / f"minion_event_{id_hash}_pull.ipc")
- 
- 
- def test_minion_event_tcp_ipc_mode():
-@@ -73,8 +73,8 @@ def test_minion_event_tcp_ipc_mode():
- def test_minion_event_no_id(sock_dir):
-     with salt.utils.event.MinionEvent(dict(sock_dir=str(sock_dir)), listen=False) as me:
-         id_hash = hashlib.sha256(salt.utils.stringutils.to_bytes("")).hexdigest()[:10]
--        assert me.puburi == str(sock_dir / "minion_event_{}_pub.ipc".format(id_hash))
--        assert me.pulluri == str(sock_dir / "minion_event_{}_pull.ipc".format(id_hash))
-+        assert me.puburi == str(sock_dir / f"minion_event_{id_hash}_pub.ipc")
-+        assert me.pulluri == str(sock_dir / f"minion_event_{id_hash}_pull.ipc")
- 
- 
- @pytest.mark.slow_test
-@@ -256,9 +256,9 @@ def test_event_many(sock_dir):
-     with eventpublisher_process(str(sock_dir)):
-         with salt.utils.event.MasterEvent(str(sock_dir), listen=True) as me:
-             for i in range(500):
--                me.fire_event({"data": "{}".format(i)}, "testevents")
-+                me.fire_event({"data": f"{i}"}, "testevents")
-                 evt = me.get_event(tag="testevents")
--                _assert_got_event(evt, {"data": "{}".format(i)}, "Event {}".format(i))
-+                _assert_got_event(evt, {"data": f"{i}"}, f"Event {i}")
- 
- 
- @pytest.mark.slow_test
-@@ -268,10 +268,10 @@ def test_event_many_backlog(sock_dir):
-         with salt.utils.event.MasterEvent(str(sock_dir), listen=True) as me:
-             # Must not exceed zmq HWM
-             for i in range(500):
--                me.fire_event({"data": "{}".format(i)}, "testevents")
-+                me.fire_event({"data": f"{i}"}, "testevents")
-             for i in range(500):
-                 evt = me.get_event(tag="testevents")
--                _assert_got_event(evt, {"data": "{}".format(i)}, "Event {}".format(i))
-+                _assert_got_event(evt, {"data": f"{i}"}, f"Event {i}")
- 
- 
- # Test the fire_master function. As it wraps the underlying fire_event,
-@@ -300,7 +300,7 @@ def test_connect_pull_should_debug_log_on_StreamClosedError():
-     event = SaltEvent(node=None)
-     with patch.object(event, "pusher") as mock_pusher:
-         with patch.object(
--            salt.utils.event.log, "debug", auto_spec=True
-+            salt.utils.event.log, "debug", autospec=True
-         ) as mock_log_debug:
-             mock_pusher.connect.side_effect = (
-                 salt.ext.tornado.iostream.StreamClosedError
-@@ -317,10 +317,10 @@ def test_connect_pull_should_error_log_on_other_errors(error):
-     event = SaltEvent(node=None)
-     with patch.object(event, "pusher") as mock_pusher:
-         with patch.object(
--            salt.utils.event.log, "debug", auto_spec=True
-+            salt.utils.event.log, "debug", autospec=True
-         ) as mock_log_debug:
-             with patch.object(
--                salt.utils.event.log, "error", auto_spec=True
-+                salt.utils.event.log, "error", autospec=True
-             ) as mock_log_error:
-                 mock_pusher.connect.side_effect = error
-                 event.connect_pull()
 diff --git a/tests/unit/modules/test_boto_apigateway.py b/tests/unit/modules/test_boto_apigateway.py
-index 5f3d2a49822..ebf50679bd8 100644
+index 0c531e81d22..9d020bd43e8 100644
 --- a/tests/unit/modules/test_boto_apigateway.py
 +++ b/tests/unit/modules/test_boto_apigateway.py
 @@ -15,6 +15,7 @@ from tests.support.unit import TestCase
@@ -2454,7 +1674,7 @@ index 5f3d2a49822..ebf50679bd8 100644
      import botocore
      from botocore.exceptions import ClientError
 diff --git a/tests/unit/modules/test_boto_cognitoidentity.py b/tests/unit/modules/test_boto_cognitoidentity.py
-index 1e213a169ac..974832f9ff9 100644
+index 885cb02963a..44f1b3c4642 100644
 --- a/tests/unit/modules/test_boto_cognitoidentity.py
 +++ b/tests/unit/modules/test_boto_cognitoidentity.py
 @@ -14,6 +14,7 @@ from tests.support.unit import TestCase
@@ -2466,7 +1686,7 @@ index 1e213a169ac..974832f9ff9 100644
      from botocore.exceptions import ClientError
  
 diff --git a/tests/unit/modules/test_boto_elasticsearch_domain.py b/tests/unit/modules/test_boto_elasticsearch_domain.py
-index 5c5845aa25b..0578a81e8ef 100644
+index e0329df5cec..01f29e89822 100644
 --- a/tests/unit/modules/test_boto_elasticsearch_domain.py
 +++ b/tests/unit/modules/test_boto_elasticsearch_domain.py
 @@ -14,6 +14,7 @@ from tests.support.unit import TestCase
@@ -2478,7 +1698,7 @@ index 5c5845aa25b..0578a81e8ef 100644
      from botocore.exceptions import ClientError
  
 diff --git a/tests/unit/modules/test_boto_lambda.py b/tests/unit/modules/test_boto_lambda.py
-index d32dc9345b6..ecaa532f1ff 100644
+index 49ce3bb270c..dea7fffddd2 100644
 --- a/tests/unit/modules/test_boto_lambda.py
 +++ b/tests/unit/modules/test_boto_lambda.py
 @@ -18,6 +18,7 @@ from tests.support.unit import TestCase
@@ -2507,33 +1727,11 @@ index 34b06250fc6..9eef9a02f58 100644
              self.assertEqual(network.dig("host"), "A")
  
      def test_arp(self):
-diff --git a/tests/unit/modules/test_nilrt_ip.py b/tests/unit/modules/test_nilrt_ip.py
-index 1261473edb4..50dc13b20b8 100644
---- a/tests/unit/modules/test_nilrt_ip.py
-+++ b/tests/unit/modules/test_nilrt_ip.py
-@@ -28,7 +28,7 @@ class NilrtIPTestCase(TestCase, LoaderModuleMockMixin):
-                 "salt.modules.nilrt_ip._change_dhcp_config", return_value=True
-             ) as change_dhcp_config_mock:
-                 assert nilrt_ip._change_state("test_interface", "down")
--                assert change_dhcp_config_mock.called_with("test_interface", False)
-+                change_dhcp_config_mock.assert_called_with("test_interface", False)
- 
-     def test_change_state_up_state(self):
-         """
-@@ -42,7 +42,7 @@ class NilrtIPTestCase(TestCase, LoaderModuleMockMixin):
-                 "salt.modules.nilrt_ip._change_dhcp_config", return_value=True
-             ) as change_dhcp_config_mock:
-                 assert nilrt_ip._change_state("test_interface", "up")
--                assert change_dhcp_config_mock.called_with("test_interface")
-+                change_dhcp_config_mock.assert_called_with("test_interface")
- 
-     def test_set_static_all_with_dns(self):
-         """
 diff --git a/tests/unit/modules/test_zcbuildout.py b/tests/unit/modules/test_zcbuildout.py
-index f793e3fc3f8..5a5996e110e 100644
+index ad40dcc4011..cfc8333ce99 100644
 --- a/tests/unit/modules/test_zcbuildout.py
 +++ b/tests/unit/modules/test_zcbuildout.py
-@@ -451,6 +451,7 @@ class BuildoutOnlineTestCase(Base):
+@@ -467,6 +467,7 @@ class BuildoutOnlineTestCase(Base):
          )
  
      @pytest.mark.slow_test
@@ -2541,7 +1739,7 @@ index f793e3fc3f8..5a5996e110e 100644
      def test_run_buildout(self):
          if salt.modules.virtualenv_mod.virtualenv_ver(self.ppy_st) >= (20, 0, 0):
              self.skipTest(
-@@ -467,6 +468,7 @@ class BuildoutOnlineTestCase(Base):
+@@ -483,6 +484,7 @@ class BuildoutOnlineTestCase(Base):
          self.assertTrue("Installing b" in out)
  
      @pytest.mark.slow_test
@@ -2549,115 +1747,11 @@ index f793e3fc3f8..5a5996e110e 100644
      def test_buildout(self):
          if salt.modules.virtualenv_mod.virtualenv_ver(self.ppy_st) >= (20, 0, 0):
              self.skipTest(
-diff --git a/tests/unit/netapi/rest_tornado/test_saltnado.py b/tests/unit/netapi/rest_tornado/test_saltnado.py
-index 7b63a65d4f3..c4758e700ab 100644
---- a/tests/unit/netapi/rest_tornado/test_saltnado.py
-+++ b/tests/unit/netapi/rest_tornado/test_saltnado.py
-@@ -647,7 +647,6 @@ class TestDisbatchLocal(salt.ext.tornado.testing.AsyncTestCase):
-         with patch.object(
-             self.handler.application.event_listener,
-             "get_event",
--            autospec=True,
-             side_effect=fancy_get_event,
-         ), patch.dict(
-             self.handler.application.opts,
-@@ -698,7 +697,6 @@ class TestDisbatchLocal(salt.ext.tornado.testing.AsyncTestCase):
-         with patch.object(
-             self.handler.application.event_listener,
-             "get_event",
--            autospec=True,
-             side_effect=fancy_get_event,
-         ), patch.object(
-             self.handler,
-@@ -729,8 +727,8 @@ class TestDisbatchLocal(salt.ext.tornado.testing.AsyncTestCase):
-                 {
-                     "tag": "fnord",
-                     "data": {
--                        "return": "return from fnord {}".format(i),
--                        "id": "fnord {}".format(i),
-+                        "return": f"return from fnord {i}",
-+                        "id": f"fnord {i}",
-                     },
-                 }
-             )
-@@ -760,7 +758,6 @@ class TestDisbatchLocal(salt.ext.tornado.testing.AsyncTestCase):
-         with patch.object(
-             self.handler.application.event_listener,
-             "get_event",
--            autospec=True,
-             side_effect=fancy_get_event,
-         ), patch.object(
-             self.handler,
-@@ -794,8 +791,8 @@ class TestDisbatchLocal(salt.ext.tornado.testing.AsyncTestCase):
-                 {
-                     "tag": "fnord",
-                     "data": {
--                        "return": "return from fnord {}".format(i),
--                        "id": "fnord {}".format(i),
-+                        "return": f"return from fnord {i}",
-+                        "id": f"fnord {i}",
-                     },
-                 }
-             )
-@@ -820,7 +817,6 @@ class TestDisbatchLocal(salt.ext.tornado.testing.AsyncTestCase):
-         with patch.object(
-             self.handler.application.event_listener,
-             "get_event",
--            autospec=True,
-             side_effect=fancy_get_event,
-         ), patch.dict(
-             self.handler.application.opts,
-@@ -843,12 +839,12 @@ class TestDisbatchLocal(salt.ext.tornado.testing.AsyncTestCase):
-         completed_events = [salt.ext.tornado.gen.Future() for _ in range(10)]
-         events_by_id = {}
-         for i, event in enumerate(completed_events):
--            id_ = "fnord {}".format(i)
-+            id_ = f"fnord {i}"
-             events_by_id[id_] = event
-             event.set_result(
-                 {
-                     "tag": "fnord",
--                    "data": {"return": "return from {}".format(id_), "id": id_},
-+                    "data": {"return": f"return from {id_}", "id": id_},
-                 }
-             )
-         expected_result = {
-@@ -878,7 +874,6 @@ class TestDisbatchLocal(salt.ext.tornado.testing.AsyncTestCase):
-         with patch.object(
-             self.handler.application.event_listener,
-             "get_event",
--            autospec=True,
-             side_effect=fancy_get_event,
-         ), patch.dict(
-             self.handler.application.opts,
-@@ -904,12 +899,12 @@ class TestDisbatchLocal(salt.ext.tornado.testing.AsyncTestCase):
-         events_by_id = {}
-         # Setup some real-enough looking return data
-         for i, event in enumerate(completed_events):
--            id_ = "fnord {}".format(i)
-+            id_ = f"fnord {i}"
-             events_by_id[id_] = event
-             event.set_result(
-                 {
-                     "tag": "fnord",
--                    "data": {"return": "return from {}".format(id_), "id": id_},
-+                    "data": {"return": f"return from {id_}", "id": id_},
-                 }
-             )
-         # Hard coded instead of dynamic to avoid potentially writing a test
-@@ -971,7 +966,6 @@ class TestDisbatchLocal(salt.ext.tornado.testing.AsyncTestCase):
-         with patch.object(
-             self.handler.application.event_listener,
-             "get_event",
--            autospec=True,
-             side_effect=fancy_get_event,
-         ), patch.object(
-             self.handler,
 diff --git a/tests/unit/states/test_boto_apigateway.py b/tests/unit/states/test_boto_apigateway.py
-index 51c85d6058a..1edde8d303c 100644
+index f916d61a253..a7ac130654a 100644
 --- a/tests/unit/states/test_boto_apigateway.py
 +++ b/tests/unit/states/test_boto_apigateway.py
-@@ -20,6 +20,7 @@ from tests.support.unit import TestCase
+@@ -21,6 +21,7 @@ from tests.support.unit import TestCase
  from tests.unit.modules.test_boto_apigateway import BotoApiGatewayTestCaseMixin
  
  try:
@@ -2666,10 +1760,10 @@ index 51c85d6058a..1edde8d303c 100644
      import botocore
      from botocore.exceptions import ClientError
 diff --git a/tests/unit/states/test_boto_cognitoidentity.py b/tests/unit/states/test_boto_cognitoidentity.py
-index 4354df0546f..479477ac800 100644
+index 648e9d9975c..e3295c385a3 100644
 --- a/tests/unit/states/test_boto_cognitoidentity.py
 +++ b/tests/unit/states/test_boto_cognitoidentity.py
-@@ -18,6 +18,7 @@ from tests.unit.modules.test_boto_cognitoidentity import (
+@@ -19,6 +19,7 @@ from tests.unit.modules.test_boto_cognitoidentity import (
  )
  
  try:
@@ -2678,10 +1772,10 @@ index 4354df0546f..479477ac800 100644
      from botocore.exceptions import ClientError
  
 diff --git a/tests/unit/states/test_zcbuildout.py b/tests/unit/states/test_zcbuildout.py
-index db6013076d1..0abaadeb4be 100644
+index e11c37ecf01..f2441097881 100644
 --- a/tests/unit/states/test_zcbuildout.py
 +++ b/tests/unit/states/test_zcbuildout.py
-@@ -48,6 +48,7 @@ class BuildoutTestCase(Base):
+@@ -61,6 +61,7 @@ class BuildoutTestCase(Base):
          self.assertFalse(ret["result"])
  
      @pytest.mark.slow_test
@@ -2690,6 +1784,5 @@ index db6013076d1..0abaadeb4be 100644
          if salt.modules.virtualenv_mod.virtualenv_ver(self.ppy_st) >= (20, 0, 0):
              self.skipTest(
 -- 
-2.43.0
-
+2.56.1
 

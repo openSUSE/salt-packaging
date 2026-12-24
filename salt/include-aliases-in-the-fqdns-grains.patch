@@ -1,4 +1,4 @@
-From 4f459d670886a8f4a410fdbd1ec595477d45e4e2 Mon Sep 17 00:00:00 2001
+From 73f3116c32259b6bebc03c2ba15449312d4c75e5 Mon Sep 17 00:00:00 2001
 From: Alexander Graul <agraul@suse.com>
 Date: Tue, 18 Jan 2022 17:10:37 +0100
 Subject: [PATCH] Include aliases in the fqdns grains
@@ -25,16 +25,16 @@ Implement network.fqdns module function (bsc#1134860) (#172)
 Co-authored-by: Eric Siebigteroth <eric.siebigteroth@suse.de>
 ---
  salt/modules/network.py                    |  5 +++-
- salt/utils/network.py                      | 16 +++++++++++
+ salt/utils/network.py                      | 16 ++++++++++
  tests/pytests/unit/modules/test_network.py |  4 +--
- tests/unit/utils/test_network.py           | 32 ++++++++++++++++++++++
- 4 files changed, 54 insertions(+), 3 deletions(-)
+ tests/pytests/unit/utils/test_network.py   | 34 ++++++++++++++++++++++
+ 4 files changed, 56 insertions(+), 3 deletions(-)
 
 diff --git a/salt/modules/network.py b/salt/modules/network.py
-index 524b1b74fa..f959dbf97b 100644
+index 4433ae65fb3..88b23fe04d3 100644
 --- a/salt/modules/network.py
 +++ b/salt/modules/network.py
-@@ -2096,7 +2096,10 @@ def fqdns():
+@@ -2128,7 +2128,10 @@ def fqdns():
          #   https://sourceware.org/bugzilla/show_bug.cgi?id=19329
          time.sleep(random.randint(5, 25) / 1000)
          try:
@@ -47,13 +47,13 @@ index 524b1b74fa..f959dbf97b 100644
              if err.errno in (0, HOST_NOT_FOUND, NO_DATA):
                  # No FQDN for this IP address, so we don't need to know this all the time.
 diff --git a/salt/utils/network.py b/salt/utils/network.py
-index 2bea2cf129..6ec993a678 100644
+index a44558b4118..c513f039fe9 100644
 --- a/salt/utils/network.py
 +++ b/salt/utils/network.py
-@@ -2372,3 +2372,19 @@ def ip_bracket(addr, strip=False):
-     addr = addr.rstrip("]")
-     addr = ipaddress.ip_address(addr)
-     return ("[{}]" if addr.version == 6 and not strip else "{}").format(addr)
+@@ -2400,3 +2400,19 @@ def nm_managed():
+         and os.path.isdir("/run/NetworkManager")
+         and not (salt.utils.path.which("ifup") and salt.utils.path.which("ifdown"))
+     )
 +
 +
 +def is_fqdn(hostname):
@@ -71,10 +71,10 @@ index 2bea2cf129..6ec993a678 100644
 +        and all(compliant.match(x) for x in hostname.rstrip(".").split("."))
 +    )
 diff --git a/tests/pytests/unit/modules/test_network.py b/tests/pytests/unit/modules/test_network.py
-index 81035434b6..3f31391f44 100644
+index ecd53a873e9..ba5117ad9dc 100644
 --- a/tests/pytests/unit/modules/test_network.py
 +++ b/tests/pytests/unit/modules/test_network.py
-@@ -29,7 +29,7 @@ def fake_fqdn():
+@@ -30,7 +30,7 @@ def fake_fqdn():
      with patch("socket.getfqdn", autospec=True, return_value=fqdn), patch(
          "socket.gethostbyaddr",
          autospec=True,
@@ -83,7 +83,7 @@ index 81035434b6..3f31391f44 100644
      ):
          yield fqdn
  
-@@ -89,7 +89,7 @@ def test_fqdns_should_return_sorted_unique_domains(fake_ips):
+@@ -90,7 +90,7 @@ def test_fqdns_should_return_sorted_unique_domains(fake_ips):
      with patch("socket.getfqdn", autospec=True, side_effect=fake_domains), patch(
          "socket.gethostbyaddr",
          autospec=True,
@@ -92,47 +92,48 @@ index 81035434b6..3f31391f44 100644
      ):
          actual_fqdns = networkmod.fqdns()
          assert actual_fqdns == {
-diff --git a/tests/unit/utils/test_network.py b/tests/unit/utils/test_network.py
-index f7d3972930..cdb1ca19ca 100644
---- a/tests/unit/utils/test_network.py
-+++ b/tests/unit/utils/test_network.py
-@@ -1311,3 +1311,35 @@ class NetworkTestCase(TestCase):
- 
-         ip_addr_obj = ipaddress.ip_address(test_ipv4)
-         self.assertEqual(test_ipv4, network.ip_bracket(ip_addr_obj))
+diff --git a/tests/pytests/unit/utils/test_network.py b/tests/pytests/unit/utils/test_network.py
+index b44ea8ec576..de48af84eaa 100644
+--- a/tests/pytests/unit/utils/test_network.py
++++ b/tests/pytests/unit/utils/test_network.py
+@@ -1680,3 +1680,37 @@ def test_is_reachable_host_resolvable_returns_true():
+         MagicMock(return_value=[(socket.AF_INET, 0, 0, "", ("127.0.0.1", 0))]),
+     ):
+         assert network.is_reachable_host("localhost") is True
 +
-+    def test_is_fqdn(self):
-+        """
-+        Test is_fqdn function passes possible FQDN names.
 +
-+        :return: None
-+        """
-+        for fqdn in [
-+            "host.domain.com",
-+            "something.with.the.dots.still.ok",
-+            "UPPERCASE.ALSO.SHOULD.WORK",
-+            "MiXeD.CaSe.AcCePtAbLe",
-+            "123.host.com",
-+            "host123.com",
-+            "some_underscore.com",
-+            "host-here.com",
-+        ]:
-+            assert network.is_fqdn(fqdn)
++def test_is_fqdn():
++    """
++    Test is_fqdn function passes possible FQDN names.
 +
-+    def test_is_not_fqdn(self):
-+        """
-+        Test is_fqdn function rejects FQDN names.
++    :return: None
++    """
++    for fqdn in [
++        "host.domain.com",
++        "something.with.the.dots.still.ok",
++        "UPPERCASE.ALSO.SHOULD.WORK",
++        "MiXeD.CaSe.AcCePtAbLe",
++        "123.host.com",
++        "host123.com",
++        "some_underscore.com",
++        "host-here.com",
++    ]:
++        assert network.is_fqdn(fqdn)
 +
-+        :return: None
-+        """
-+        for fqdn in [
-+            "hostname",
-+            "/some/path",
-+            "$variable.here",
-+            "verylonghostname.{}".format("domain" * 45),
-+        ]:
-+            assert not network.is_fqdn(fqdn)
++
++def test_is_not_fqdn():
++    """
++    Test is_fqdn function rejects FQDN names.
++
++    :return: None
++    """
++    for fqdn in [
++        "hostname",
++        "/some/path",
++        "$variable.here",
++        "verylonghostname.{}".format("domain" * 45),
++    ]:
++        assert not network.is_fqdn(fqdn)
 -- 
-2.39.2
-
+2.56.1
 

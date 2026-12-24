@@ -1,4 +1,4 @@
-From c4542e59844bce3a65726564fa364170c1fe7b8c Mon Sep 17 00:00:00 2001
+From 075fbd586b83b90247072f19632125c2b411938b Mon Sep 17 00:00:00 2001
 From: Victor Zhestkov <vzhestkov@suse.com>
 Date: Wed, 14 Jan 2026 14:12:44 +0100
 Subject: [PATCH] Speedup wheel key.finger call (bsc#1240532) (#713)
@@ -18,7 +18,7 @@ Subject: [PATCH] Speedup wheel key.finger call (bsc#1240532) (#713)
  2 files changed, 18 insertions(+), 13 deletions(-)
 
 diff --git a/salt/key.py b/salt/key.py
-index b15b80eca3..8cd248bb8c 100644
+index c2f0d97991c..64945fa6636 100644
 --- a/salt/key.py
 +++ b/salt/key.py
 @@ -491,16 +491,15 @@ class Key:
@@ -62,10 +62,10 @@ index b15b80eca3..8cd248bb8c 100644
                              )
              except OSError:
 diff --git a/salt/master.py b/salt/master.py
-index 09ce7d36a7..b9f009a028 100644
+index 4ad3759883c..29e73ea265a 100644
 --- a/salt/master.py
 +++ b/salt/master.py
-@@ -2093,12 +2093,17 @@ class ClearFuncs(TransportMethods):
+@@ -2201,12 +2201,17 @@ class ClearFuncs(TransportMethods):
                  "tag": tag,
                  "user": username,
              }
@@ -87,5 +87,5 @@ index 09ce7d36a7..b9f009a028 100644
          except Exception as exc:  # pylint: disable=broad-except
              log.error("Exception occurred while introspecting %s: %s", fun, exc)
 -- 
-2.52.0
+2.56.1
 

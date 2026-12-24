@@ -1,4 +1,4 @@
-From b76b74bd9640adf3b6798e4de4b89aaa7af62c9f Mon Sep 17 00:00:00 2001
+From 9a8b41e19e5531d00d2d3235e9df8908d260e034 Mon Sep 17 00:00:00 2001
 From: Victor Zhestkov <vzhestkov@suse.com>
 Date: Mon, 2 Oct 2023 13:24:43 +0200
 Subject: [PATCH] Only call native_str on curl_debug message in tornado
@@ -10,10 +10,10 @@ Co-authored-by: Ben Darnell <ben@bendarnell.com>
  1 file changed, 2 insertions(+), 1 deletion(-)
 
 diff --git a/salt/ext/tornado/curl_httpclient.py b/salt/ext/tornado/curl_httpclient.py
-index 8652343cf7..9e4133fd13 100644
+index bb229b3f484..291709befaf 100644
 --- a/salt/ext/tornado/curl_httpclient.py
 +++ b/salt/ext/tornado/curl_httpclient.py
-@@ -494,10 +494,11 @@ class CurlAsyncHTTPClient(AsyncHTTPClient):
+@@ -502,10 +502,11 @@ class CurlAsyncHTTPClient(AsyncHTTPClient):
  
      def _curl_debug(self, debug_type, debug_msg):
          debug_types = ('I', '<', '>', '<', '>')
@@ -27,5 +27,5 @@ index 8652343cf7..9e4133fd13 100644
                  curl_log.debug('%s %s', debug_types[debug_type], line)
          elif debug_type == 4:
 -- 
-2.42.0
+2.56.1
 

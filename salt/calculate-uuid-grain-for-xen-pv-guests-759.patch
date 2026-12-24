@@ -1,4 +1,4 @@
-From f2389dfbd6d0717e426b793f26001221a093c512 Mon Sep 17 00:00:00 2001
+From d020019b10a7f618c4e2fb0965d4c13917176d44 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Yeray=20Guti=C3=A9rrez=20Cedr=C3=A9s?=
  <yeray.gutierrez@suse.com>
 Date: Fri, 29 May 2026 13:53:27 +0100
@@ -12,24 +12,15 @@ Subject: [PATCH] Calculate UUID grain for Xen PV guests (#759)
 
 Co-authored-by: vzhestkov <vzhestkov@suse.com>
 ---
- changelog/69036.added.md               |  1 +
  salt/grains/core.py                    | 30 ++++++++++++++++++++++----
  tests/pytests/unit/grains/test_core.py | 20 +++++++++++++++++
- 3 files changed, 47 insertions(+), 4 deletions(-)
- create mode 100644 changelog/69036.added.md
+ 2 files changed, 46 insertions(+), 4 deletions(-)
 
-diff --git a/changelog/69036.added.md b/changelog/69036.added.md
-new file mode 100644
-index 00000000000..aca967b55c7
---- /dev/null
-+++ b/changelog/69036.added.md
-@@ -0,0 +1 @@
-+Added UUID detection for Xen paravirtualized guests
 diff --git a/salt/grains/core.py b/salt/grains/core.py
-index 582b37de940..7b61db10ee7 100644
+index b59716cd889..add892f28da 100644
 --- a/salt/grains/core.py
 +++ b/salt/grains/core.py
-@@ -3149,6 +3149,23 @@ def _hw_data(osdata):
+@@ -3261,6 +3261,23 @@ def _hw_data(osdata):
          return {}
  
      grains = {}
@@ -53,7 +44,7 @@ index 582b37de940..7b61db10ee7 100644
      if osdata["kernel"] == "Linux" and os.path.exists("/sys/class/dmi/id"):
          # On many Linux distributions basic firmware information is available via sysfs
          # requires CONFIG_DMIID to be enabled in the Linux kernel configuration
-@@ -3163,6 +3180,9 @@ def _hw_data(osdata):
+@@ -3275,6 +3292,9 @@ def _hw_data(osdata):
              "serialnumber": "product_serial",
          }
          for key, fw_file in sysfs_firmware_info.items():
@@ -63,7 +54,7 @@ index 582b37de940..7b61db10ee7 100644
              contents_file = os.path.join("/sys/class/dmi/id", fw_file)
              if os.path.exists(contents_file):
                  try:
-@@ -3193,18 +3213,20 @@ def _hw_data(osdata):
+@@ -3305,18 +3325,20 @@ def _hw_data(osdata):
      ):
          # On SmartOS (possibly SunOS also) smbios only works in the global zone
          # smbios is also not compatible with linux's smbios (smbios -s = print summarized)
@@ -89,10 +80,10 @@ index 582b37de940..7b61db10ee7 100644
              "system-serial-number",
              "chassis-serial-number",
 diff --git a/tests/pytests/unit/grains/test_core.py b/tests/pytests/unit/grains/test_core.py
-index 135c40bc2b7..faaf0b93c62 100644
+index e40b386bf2a..af7114bdd70 100644
 --- a/tests/pytests/unit/grains/test_core.py
 +++ b/tests/pytests/unit/grains/test_core.py
-@@ -3146,6 +3146,26 @@ def test__hw_data_linux_unicode_error():
+@@ -3444,6 +3444,26 @@ def test__hw_data_linux_unicode_error():
          assert core._hw_data({"kernel": "Linux"}) == {}
  
  
@@ -120,5 +111,5 @@ index 135c40bc2b7..faaf0b93c62 100644
  def test_kernelparams_return_windows():
      """
 -- 
-2.54.0
+2.56.1
 

@@ -1,4 +1,4 @@
-From 4e226426d0897f2d9dc64891ced78487b181d40e Mon Sep 17 00:00:00 2001
+From 11116ac384dd1c062232a04619b4cbb897c53ea3 Mon Sep 17 00:00:00 2001
 From: Victor Zhestkov <vzhestkov@suse.com>
 Date: Fri, 30 Aug 2024 14:33:51 +0200
 Subject: [PATCH] Improve error handling with different OpenSSL
@@ -12,39 +12,41 @@ for most recent cryptography and openSSL versions
 
 * Add fix for test_privkey_new_with_prereq on old OpenSSL
 ---
- salt/utils/x509.py                            |  3 +-
- .../pytests/functional/states/test_x509_v2.py | 29 +++++++++++++++++++
+ salt/utils/x509.py                            |  6 +++-
+ .../pytests/functional/states/test_x509_v2.py | 28 +++++++++++++++++++
  .../integration/states/test_x509_v2.py        |  7 +++++
- 3 files changed, 38 insertions(+), 1 deletion(-)
+ 3 files changed, 40 insertions(+), 1 deletion(-)
 
 diff --git a/salt/utils/x509.py b/salt/utils/x509.py
-index 5b2ae15882..f9fdca64d9 100644
+index d439a5834cf..e47e5d98a84 100644
 --- a/salt/utils/x509.py
 +++ b/salt/utils/x509.py
-@@ -695,7 +695,8 @@ def load_privkey(pk, passphrase=None, get_encoding=False):
-                 return pk, "pem", None
+@@ -765,7 +765,11 @@ def load_privkey(pk, passphrase=None, get_encoding=False):
              return pk
-         except ValueError as err:
--            if "Bad decrypt" in str(err):
-+            str_err = str(err)
-+            if "Bad decrypt" in str_err or "Could not deserialize key data" in str_err:
-                 raise SaltInvocationError(
-                     "Bad decrypt - is the password correct?"
-                 ) from err
+         except (ValueError, TypeError) as err:
+             err_str = str(err)
+-            if "Bad decrypt" in err_str or "Incorrect password" in err_str:
++            if (
++                "Bad decrypt" in err_str
++                or "Incorrect password" in err_str
++                or "Could not deserialize key data" in err_str
++            ):
+                 raise InvalidPassword() from err
+             if "private key is encrypted" in err_str:
+                 raise MissingPassword() from err
 diff --git a/tests/pytests/functional/states/test_x509_v2.py b/tests/pytests/functional/states/test_x509_v2.py
-index 929be014cd..47a1c555f8 100644
+index 12946fb67c3..aae5a1be8db 100644
 --- a/tests/pytests/functional/states/test_x509_v2.py
 +++ b/tests/pytests/functional/states/test_x509_v2.py
-@@ -3,6 +3,8 @@ from pathlib import Path
- 
- import pytest
- 
+@@ -10,6 +10,7 @@ from tests.pytests.functional.utils.test_x509 import (  # pylint: disable=unused
+     ca_B,
+     ca_BI,
+ )
 +from tests.support.mock import patch
-+
+ 
  try:
      import cryptography
-     import cryptography.x509 as cx509
-@@ -2826,3 +2828,30 @@ def _get_privkey(pk, encoding="pem", passphrase=None):
+@@ -3136,3 +3137,30 @@ def _get_privkey(pk, encoding="pem", passphrase=None):
              pk = base64.b64decode(pk)
          return pkcs12.load_pkcs12(pk, passphrase).key
      raise ValueError("Need correct encoding")
@@ -76,10 +78,10 @@ index 929be014cd..47a1c555f8 100644
 +        ret = x509.private_key_managed(**pk_args)
 +    _assert_pk_basic(ret, "rsa", passphrase="hunter1")
 diff --git a/tests/pytests/integration/states/test_x509_v2.py b/tests/pytests/integration/states/test_x509_v2.py
-index 4f94341295..ad8d904c92 100644
+index f6158d8ac54..fa6af659239 100644
 --- a/tests/pytests/integration/states/test_x509_v2.py
 +++ b/tests/pytests/integration/states/test_x509_v2.py
-@@ -195,6 +195,13 @@ Certificate:
+@@ -277,6 +277,13 @@ Certificate:
      """
      with x509_salt_master.state_tree.base.temp_file("manage_cert.sls", state):
          ret = x509_salt_call_cli.run("state.apply", "manage_cert")
@@ -94,5 +96,5 @@ index 4f94341295..ad8d904c92 100644
          assert ret.data[next(iter(ret.data))]["changes"]
          assert (tmp_path / "priv.key").exists()
 -- 
-2.46.0
+2.56.1
 

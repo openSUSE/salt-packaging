@@ -1,4 +1,4 @@
-From 0e28d38534ae5437f546ea4373918d22fdfc1510 Mon Sep 17 00:00:00 2001
+From 27a3b520fb40fbf1178ed6cd1bca7e569adab219 Mon Sep 17 00:00:00 2001
 From: Victor Zhestkov <vzhestkov@suse.com>
 Date: Mon, 10 Mar 2025 13:59:25 +0100
 Subject: [PATCH] Detect openEuler as RedHat family OS
@@ -12,10 +12,10 @@ Subject: [PATCH] Detect openEuler as RedHat family OS
  2 files changed, 28 insertions(+)
 
 diff --git a/salt/grains/core.py b/salt/grains/core.py
-index ceb142a7b8..94f58e8c4e 100644
+index e0d521978a2..a951462150d 100644
 --- a/salt/grains/core.py
 +++ b/salt/grains/core.py
-@@ -1845,6 +1845,7 @@ _OS_FAMILY_MAP = {
+@@ -1939,6 +1939,7 @@ _OS_FAMILY_MAP = {
      "Alinux": "RedHat",
      "Mendel": "Debian",
      "OSMC": "Debian",
@@ -24,10 +24,10 @@ index ceb142a7b8..94f58e8c4e 100644
  
  
 diff --git a/tests/pytests/unit/grains/test_core.py b/tests/pytests/unit/grains/test_core.py
-index 072287248f..c3cf12c10f 100644
+index c56043d2d67..0bd56a2cbb7 100644
 --- a/tests/pytests/unit/grains/test_core.py
 +++ b/tests/pytests/unit/grains/test_core.py
-@@ -1425,6 +1425,33 @@ def test_astralinuxse_os_grains():
+@@ -1550,6 +1550,33 @@ def test_astralinuxse_os_grains():
      _run_os_grains_tests(_os_release_data, {}, expectation)
  
  
@@ -62,5 +62,5 @@ index 072287248f..c3cf12c10f 100644
  def test_windows_platform_data():
      """
 -- 
-2.48.1
+2.56.1
 

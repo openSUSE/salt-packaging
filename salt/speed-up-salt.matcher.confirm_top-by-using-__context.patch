@@ -1,4 +1,4 @@
-From a7e578b96d0e7ad8fdf4e5d62416ba6961b82315 Mon Sep 17 00:00:00 2001
+From 039909e95b9e68c4e7a7422a59c9acf7fccdff6c Mon Sep 17 00:00:00 2001
 From: Victor Zhestkov <vzhestkov@suse.com>
 Date: Wed, 15 May 2024 11:50:52 +0200
 Subject: [PATCH] Speed up salt.matcher.confirm_top by using
@@ -13,10 +13,10 @@ Subject: [PATCH] Speed up salt.matcher.confirm_top by using
  2 files changed, 20 insertions(+), 1 deletion(-)
 
 diff --git a/salt/matchers/confirm_top.py b/salt/matchers/confirm_top.py
-index 7435f4ae94..d2edc99d8f 100644
+index 09a11ff428d..8bb1a77a392 100644
 --- a/salt/matchers/confirm_top.py
 +++ b/salt/matchers/confirm_top.py
-@@ -21,7 +21,11 @@ def confirm_top(match, data, nodegroups=None):
+@@ -22,7 +22,11 @@ def confirm_top(match, data, nodegroups=None):
              if "match" in item:
                  matcher = item["match"]
  
@@ -30,7 +30,7 @@ index 7435f4ae94..d2edc99d8f 100644
      if matcher == "nodegroup":
          return matchers[funcname](match, nodegroups)
 diff --git a/tests/pytests/unit/matchers/test_confirm_top.py b/tests/pytests/unit/matchers/test_confirm_top.py
-index 514df323b6..f439fcf94a 100644
+index 514df323b69..f439fcf94ad 100644
 --- a/tests/pytests/unit/matchers/test_confirm_top.py
 +++ b/tests/pytests/unit/matchers/test_confirm_top.py
 @@ -2,6 +2,7 @@ import pytest
@@ -60,5 +60,5 @@ index 514df323b6..f439fcf94a 100644
 +        else:
 +            loader_matchers.assert_called_once()
 -- 
-2.45.0
+2.56.1
 

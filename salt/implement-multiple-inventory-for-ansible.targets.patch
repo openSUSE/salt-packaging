@@ -1,4 +1,4 @@
-From f60cc567c1c3d849d14fa547e87ca369bbbe1d2b Mon Sep 17 00:00:00 2001
+From 387826273f5aa444dce7644d39b9d88ea17e0f2e Mon Sep 17 00:00:00 2001
 From: Victor Zhestkov <vzhestkov@suse.com>
 Date: Mon, 10 Mar 2025 13:25:56 +0100
 Subject: [PATCH] Implement multiple inventory for `ansible.targets`
@@ -8,15 +8,15 @@ Subject: [PATCH] Implement multiple inventory for `ansible.targets`
 * Add tests for multiple inventories with ansible.targets
 ---
  salt/modules/ansiblegate.py                   |  10 +-
- salt/utils/ansible.py                         |  61 ++++++---
+ salt/utils/ansible.py                         |  59 ++++++---
  .../pytests/unit/modules/test_ansiblegate.py  | 119 ++++++++++++++++++
- 3 files changed, 169 insertions(+), 21 deletions(-)
+ 3 files changed, 169 insertions(+), 19 deletions(-)
 
 diff --git a/salt/modules/ansiblegate.py b/salt/modules/ansiblegate.py
-index 920c374e5a..9dd878665f 100644
+index 7b3ac4c17ba..3bedcee27db 100644
 --- a/salt/modules/ansiblegate.py
 +++ b/salt/modules/ansiblegate.py
-@@ -423,7 +423,7 @@ def playbooks(
+@@ -420,7 +420,7 @@ def playbooks(
      return retdata
  
  
@@ -25,7 +25,7 @@ index 920c374e5a..9dd878665f 100644
      """
      .. versionadded:: 3005
  
-@@ -432,6 +432,10 @@ def targets(inventory="/etc/ansible/hosts", yaml=False, export=False):
+@@ -429,6 +429,10 @@ def targets(inventory="/etc/ansible/hosts", yaml=False, export=False):
      :param inventory:
          The inventory file to read the inventory from. Default: "/etc/ansible/hosts"
  
@@ -36,7 +36,7 @@ index 920c374e5a..9dd878665f 100644
      :param yaml:
          Return the inventory as yaml output. Default: False
  
-@@ -446,7 +450,9 @@ def targets(inventory="/etc/ansible/hosts", yaml=False, export=False):
+@@ -443,7 +447,9 @@ def targets(inventory="/etc/ansible/hosts", yaml=False, export=False):
          salt 'ansiblehost' ansible.targets inventory=my_custom_inventory
  
      """
@@ -48,10 +48,10 @@ index 920c374e5a..9dd878665f 100644
  
  def discover_playbooks(
 diff --git a/salt/utils/ansible.py b/salt/utils/ansible.py
-index b91c931dff..2c85da4753 100644
+index e0f35146999..4bedde90a6c 100644
 --- a/salt/utils/ansible.py
 +++ b/salt/utils/ansible.py
-@@ -18,32 +18,55 @@ def __virtual__():  # pylint: disable=expected-2-blank-lines-found-0
+@@ -18,30 +18,55 @@ def __virtual__():
      return (False, "Install `ansible` to use inventory")
  
  
@@ -62,7 +62,7 @@ index b91c931dff..2c85da4753 100644
      Default: /etc/salt/roster
      """
 -    if not os.path.isfile(inventory):
--        raise CommandExecutionError("Inventory file not found: {}".format(inventory))
+-        raise CommandExecutionError(f"Inventory file not found: {inventory}")
 -    if not os.path.isabs(inventory):
 -        raise CommandExecutionError("Path to inventory file must be an absolute path")
 +
@@ -91,9 +91,7 @@ index b91c931dff..2c85da4753 100644
 -        try:
 -            return salt.utils.json.loads(salt.utils.stringutils.to_str(inv))
 -        except ValueError:
--            raise CommandExecutionError(
--                "Error processing the inventory: {}".format(inv)
--            )
+-            raise CommandExecutionError(f"Error processing the inventory: {inv}")
 +
 +    ret = {}
 +
@@ -127,10 +125,10 @@ index b91c931dff..2c85da4753 100644
 +
 +    return ret
 diff --git a/tests/pytests/unit/modules/test_ansiblegate.py b/tests/pytests/unit/modules/test_ansiblegate.py
-index 272da721bf..d8bdd1140e 100644
+index 63d1e1026f9..059bffc5f9e 100644
 --- a/tests/pytests/unit/modules/test_ansiblegate.py
 +++ b/tests/pytests/unit/modules/test_ansiblegate.py
-@@ -189,6 +189,125 @@ def test_ansible_targets(minion_opts):
+@@ -188,6 +188,125 @@ def test_ansible_targets(minion_opts):
              assert len(ret["ungrouped"]["hosts"]) == 2
  
  
@@ -257,5 +255,5 @@ index 272da721bf..d8bdd1140e 100644
      playbooks_dir = os.path.join(
          RUNTIME_VARS.TESTS_DIR, "unit/files/playbooks/example_playbooks/"
 -- 
-2.48.1
+2.56.1
 

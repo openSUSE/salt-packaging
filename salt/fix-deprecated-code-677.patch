@@ -1,4 +1,4 @@
-From d5f3df07783d8aaf3a897ca2f209e662973b930c Mon Sep 17 00:00:00 2001
+From 41b377a5444ecb6f3166ed7d552ba9e3b3c6251a Mon Sep 17 00:00:00 2001
 From: Marek Czernek <marek.czernek@suse.com>
 Date: Wed, 4 Sep 2024 13:11:33 +0200
 Subject: [PATCH] Fix deprecated code (#677)
@@ -6,161 +6,970 @@ Subject: [PATCH] Fix deprecated code (#677)
 Due to SUSE's extended support policy, we won't remove
 code from Salt until next major release.
 ---
- salt/_logging/handlers.py          | 6 +++---
- salt/log/__init__.py               | 2 +-
- salt/log/handlers/__init__.py      | 2 +-
- salt/log/mixins.py                 | 2 +-
- salt/log/setup.py                  | 4 ++--
- salt/modules/aptpkg.py             | 2 +-
- salt/modules/cassandra_mod.py      | 2 +-
- salt/returners/cassandra_return.py | 2 +-
- salt/returners/django_return.py    | 2 +-
- 9 files changed, 12 insertions(+), 12 deletions(-)
+ salt/_logging/handlers.py          | 141 +++++++++++++++++++
+ salt/log/__init__.py               |  31 ++++
+ salt/log/handlers/__init__.py      |  20 +++
+ salt/log/mixins.py                 |  17 +++
+ salt/log/setup.py                  | 201 ++++++++++++++++++++++++++
+ salt/modules/aptpkg.py             |  34 +++++
+ salt/modules/cassandra_mod.py      | 218 +++++++++++++++++++++++++++++
+ salt/returners/cassandra_return.py |  96 +++++++++++++
+ salt/returners/django_return.py    | 103 ++++++++++++++
+ 9 files changed, 861 insertions(+)
+ create mode 100644 salt/log/__init__.py
+ create mode 100644 salt/log/handlers/__init__.py
+ create mode 100644 salt/log/mixins.py
+ create mode 100644 salt/log/setup.py
+ create mode 100644 salt/modules/cassandra_mod.py
+ create mode 100644 salt/returners/cassandra_return.py
+ create mode 100644 salt/returners/django_return.py
 
 diff --git a/salt/_logging/handlers.py b/salt/_logging/handlers.py
-index f4b0b6fec3d..5a1a1613137 100644
+index 85c25865f60..75092e40234 100644
 --- a/salt/_logging/handlers.py
 +++ b/salt/_logging/handlers.py
-@@ -36,7 +36,7 @@ class TemporaryLoggingHandler(logging.NullHandler):
+@@ -5,16 +5,67 @@
+     Salt's logging handlers
+ """
  
-     def __init__(self, level=logging.NOTSET, max_queue_size=10000):
-         warn_until_date(
--            "20240101",
++import copy
+ import logging
+ import logging.handlers
++import queue as _queue
+ import sys
+ from collections import deque
+ 
+ from salt._logging.mixins import ExcInfoOnLogLevelFormatMixin
++from salt.utils.versions import warn_until_date
+ 
+ log = logging.getLogger(__name__)
+ 
+ 
++class TemporaryLoggingHandler(logging.NullHandler):
++    """
++    This logging handler will store all the log records up to its maximum
++    queue size at which stage the first messages stored will be dropped.
++
++    Should only be used as a temporary logging handler, while the logging
++    system is not fully configured.
++
++    Once configured, pass any logging handlers that should have received the
++    initial log messages to the function
++    :func:`TemporaryLoggingHandler.sync_with_handlers` and all stored log
++    records will be dispatched to the provided handlers.
++
++    .. versionadded:: 0.17.0
++    """
++
++    def __init__(self, level=logging.NOTSET, max_queue_size=10000):
++        warn_until_date(
 +            "20260101",
-             "Please stop using '{name}.TemporaryLoggingHandler'. "
-             "'{name}.TemporaryLoggingHandler' will go away after "
-             "{{date}}.".format(name=__name__),
-@@ -225,7 +225,7 @@ if sys.version_info < (3, 7):
-         def __init__(self, queue):  # pylint: disable=useless-super-delegation
-             super().__init__(queue)
-             warn_until_date(
--                "20240101",
++            "Please stop using '{name}.TemporaryLoggingHandler'. "
++            "'{name}.TemporaryLoggingHandler' will go away after "
++            "{{date}}.".format(name=__name__),
++        )
++        super().__init__(level=level)
++        self.__messages = deque(maxlen=max_queue_size)
++
++    def handle(self, record):
++        self.acquire()
++        self.__messages.append(record)
++        self.release()
++
++    def sync_with_handlers(self, handlers=()):
++        """
++        Sync the stored log records to the provided log handlers.
++        """
++        if not handlers:
++            return
++
++        while self.__messages:
++            record = self.__messages.popleft()
++            for handler in handlers:
++                if handler.level > record.levelno:
++                    # If the handler's level is higher than the log record one,
++                    # it should not handle the log record
++                    continue
++                handler.handle(record)
++
++
+ class StreamHandler(ExcInfoOnLogLevelFormatMixin, logging.StreamHandler):
+     """
+     Stream handler which properly handles exc_info on a per handler basis
+@@ -167,3 +218,93 @@ class WatchedFileHandler(
+     """
+     Watched file handler which properly handles exc_info on a per handler basis
+     """
++
++
++if sys.version_info < (3, 7):
++    # On python versions lower than 3.7, we sill subclass and overwrite prepare to include the fix for:
++    #  https://bugs.python.org/issue35726
++    class QueueHandler(
++        ExcInfoOnLogLevelFormatMixin, logging.handlers.QueueHandler
++    ):  # pylint: disable=no-member,inconsistent-mro
++        def __init__(self, queue):  # pylint: disable=useless-super-delegation
++            super().__init__(queue)
++            warn_until_date(
 +                "20260101",
-                 "Please stop using '{name}.QueueHandler' and instead "
-                 "use 'logging.handlers.QueueHandler'. "
-                 "'{name}.QueueHandler' will go away after "
-@@ -283,7 +283,7 @@ else:
-         def __init__(self, queue):  # pylint: disable=useless-super-delegation
-             super().__init__(queue)
-             warn_until_date(
--                "20240101",
++                "Please stop using '{name}.QueueHandler' and instead "
++                "use 'logging.handlers.QueueHandler'. "
++                "'{name}.QueueHandler' will go away after "
++                "{{date}}.".format(name=__name__),
++            )
++
++        def enqueue(self, record):
++            """
++            Enqueue a record.
++
++            The base implementation uses put_nowait. You may want to override
++            this method if you want to use blocking, timeouts or custom queue
++            implementations.
++            """
++            try:
++                self.queue.put_nowait(record)
++            except _queue.Full:
++                sys.stderr.write(
++                    "[WARNING ] Message queue is full, "
++                    'unable to write "{}" to log.\n'.format(record)
++                )
++
++        def prepare(self, record):
++            """
++            Prepares a record for queuing. The object returned by this method is
++            enqueued.
++            The base implementation formats the record to merge the message
++            and arguments, and removes unpickleable items from the record
++            in-place.
++            You might want to override this method if you want to convert
++            the record to a dict or JSON string, or send a modified copy
++            of the record while leaving the original intact.
++            """
++            # The format operation gets traceback text into record.exc_text
++            # (if there's exception data), and also returns the formatted
++            # message. We can then use this to replace the original
++            # msg + args, as these might be unpickleable. We also zap the
++            # exc_info and exc_text attributes, as they are no longer
++            # needed and, if not None, will typically not be pickleable.
++            msg = self.format(record)
++            # bpo-35726: make copy of record to avoid affecting other handlers in the chain.
++            record = copy.copy(record)
++            record.message = msg
++            record.msg = msg
++            record.args = None
++            record.exc_info = None
++            record.exc_text = None
++            return record
++
++else:
++    class QueueHandler(
++        ExcInfoOnLogLevelFormatMixin, logging.handlers.QueueHandler
++    ):  # pylint: disable=no-member,inconsistent-mro
++        def __init__(self, queue):  # pylint: disable=useless-super-delegation
++            super().__init__(queue)
++            warn_until_date(
 +                "20260101",
-                 "Please stop using '{name}.QueueHandler' and instead "
-                 "use 'logging.handlers.QueueHandler'. "
-                 "'{name}.QueueHandler' will go away after "
++                "Please stop using '{name}.QueueHandler' and instead "
++                "use 'logging.handlers.QueueHandler'. "
++                "'{name}.QueueHandler' will go away after "
++                "{{date}}.".format(name=__name__),
++            )
++
++        def enqueue(self, record):
++            """
++            Enqueue a record.
++
++            The base implementation uses put_nowait. You may want to override
++            this method if you want to use blocking, timeouts or custom queue
++            implementations.
++            """
++            try:
++                self.queue.put_nowait(record)
++            except _queue.Full:
++                sys.stderr.write(
++                    "[WARNING ] Message queue is full, "
++                    'unable to write "{}" to log.\n'.format(record)
++                )
 diff --git a/salt/log/__init__.py b/salt/log/__init__.py
-index 3458474f2ca..69bfa8ed15b 100644
---- a/salt/log/__init__.py
+new file mode 100644
+index 00000000000..69bfa8ed15b
+--- /dev/null
 +++ b/salt/log/__init__.py
-@@ -24,7 +24,7 @@ from salt.log.setup import (
- from salt.utils.versions import warn_until_date
- 
- warn_until_date(
--    "20240101",
+@@ -0,0 +1,31 @@
++"""
++    :codeauthor: Pedro Algarvio (pedro@algarvio.me)
++
++
++    salt.log
++    ~~~~~~~~
++
++    This is where Salt's logging gets set up. Currently, the required imports
++    are made to assure backwards compatibility.
++"""
++
++# Import several classes/functions from salt.log.setup for backwards compatibility
++from salt._logging import LOG_LEVELS, SORTED_LEVEL_NAMES
++from salt.log.setup import (
++    is_console_configured,
++    is_logfile_configured,
++    is_logging_configured,
++    is_temp_logging_configured,
++    set_logger_level,
++    setup_console_logger,
++    setup_logfile_logger,
++    setup_temp_logger,
++)
++from salt.utils.versions import warn_until_date
++
++warn_until_date(
 +    "20260101",
-     "Please stop using '{name}' and instead use 'salt._logging'. "
-     "'{name}' will go away after {{date}}.".format(name=__name__),
-     stacklevel=3,
++    "Please stop using '{name}' and instead use 'salt._logging'. "
++    "'{name}' will go away after {{date}}.".format(name=__name__),
++    stacklevel=3,
++)
 diff --git a/salt/log/handlers/__init__.py b/salt/log/handlers/__init__.py
-index 8bc740e20f1..55cf10cdb78 100644
---- a/salt/log/handlers/__init__.py
+new file mode 100644
+index 00000000000..55cf10cdb78
+--- /dev/null
 +++ b/salt/log/handlers/__init__.py
-@@ -12,7 +12,7 @@ from salt._logging.handlers import (
- from salt.utils.versions import warn_until_date
- 
- warn_until_date(
--    "20240101",
+@@ -0,0 +1,20 @@
++import logging
++
++from salt._logging.handlers import (
++    FileHandler,
++    QueueHandler,
++    RotatingFileHandler,
++    StreamHandler,
++    SysLogHandler,
++    TemporaryLoggingHandler,
++    WatchedFileHandler,
++)
++from salt.utils.versions import warn_until_date
++
++warn_until_date(
 +    "20260101",
-     "Please stop using '{name}' and instead use 'salt._logging.handlers'. "
-     "'{name}' will go away after {{date}}.".format(name=__name__),
- )
++    "Please stop using '{name}' and instead use 'salt._logging.handlers'. "
++    "'{name}' will go away after {{date}}.".format(name=__name__),
++)
++
++NullHandler = logging.NullHandler
 diff --git a/salt/log/mixins.py b/salt/log/mixins.py
-index 6619b564198..65f5ed7f78a 100644
---- a/salt/log/mixins.py
+new file mode 100644
+index 00000000000..65f5ed7f78a
+--- /dev/null
 +++ b/salt/log/mixins.py
-@@ -11,7 +11,7 @@ from salt.utils.versions import warn_until_date
- # pylint: enable=unused-import
- 
- warn_until_date(
--    "20240101",
+@@ -0,0 +1,17 @@
++# pylint: disable=unused-import
++from salt._logging.mixins import (
++    ExcInfoOnLogLevelFormatMixin as ExcInfoOnLogLevelFormatMixIn,
++)
++from salt._logging.mixins import LoggingGarbageMixin as LoggingGarbageMixIn
++from salt._logging.mixins import LoggingMixinMeta as LoggingMixInMeta
++from salt._logging.mixins import LoggingProfileMixin as LoggingProfileMixIn
++from salt._logging.mixins import LoggingTraceMixin as LoggingTraceMixIn
++from salt.utils.versions import warn_until_date
++
++# pylint: enable=unused-import
++
++warn_until_date(
 +    "20260101",
-     "Please stop using '{name}' and instead use 'salt._logging.mixins'. "
-     "'{name}' will go away after {{date}}.".format(name=__name__),
- )
++    "Please stop using '{name}' and instead use 'salt._logging.mixins'. "
++    "'{name}' will go away after {{date}}.".format(name=__name__),
++)
 diff --git a/salt/log/setup.py b/salt/log/setup.py
-index 74bd7bbd3e1..f4c80b0f280 100644
---- a/salt/log/setup.py
+new file mode 100644
+index 00000000000..f4c80b0f280
+--- /dev/null
 +++ b/salt/log/setup.py
-@@ -21,7 +21,7 @@ from salt._logging.impl import set_log_record_factory as setLogRecordFactory
- from salt.utils.versions import warn_until_date
- 
- warn_until_date(
--    "20240101",
+@@ -0,0 +1,201 @@
++# pylint: disable=unused-import
++from functools import wraps
++
++from salt._logging.handlers import (
++    FileHandler,
++    QueueHandler,
++    RotatingFileHandler,
++    StreamHandler,
++    SysLogHandler,
++    WatchedFileHandler,
++)
++from salt._logging.impl import (
++    LOG_COLORS,
++    LOG_LEVELS,
++    LOG_VALUES_TO_LEVELS,
++    SORTED_LEVEL_NAMES,
++    SaltColorLogRecord,
++    SaltLogRecord,
++)
++from salt._logging.impl import set_log_record_factory as setLogRecordFactory
++from salt.utils.versions import warn_until_date
++
++warn_until_date(
 +    "20260101",
-     "Please stop using '{name}' and instead use 'salt._logging'. "
-     "'{name}' will go away after {{date}}. Do note however that "
-     "'salt._logging' is now considered a non public implementation "
-@@ -34,7 +34,7 @@ def _deprecated_warning(func):
-     @wraps(func)
-     def wrapper(*args, **kwargs):
-         warn_until_date(
--            "20240101",
++    "Please stop using '{name}' and instead use 'salt._logging'. "
++    "'{name}' will go away after {{date}}. Do note however that "
++    "'salt._logging' is now considered a non public implementation "
++    "and is subject to change without deprecations.".format(name=__name__),
++    stacklevel=4,
++)
++
++
++def _deprecated_warning(func):
++    @wraps(func)
++    def wrapper(*args, **kwargs):
++        warn_until_date(
 +            "20260101",
-             "Please stop using 'salt.log.setup.{name}()' as it no longer does anything and "
-             "will go away after {{date}}.".format(name=func.__qualname__),
-             stacklevel=4,
++            "Please stop using 'salt.log.setup.{name}()' as it no longer does anything and "
++            "will go away after {{date}}.".format(name=func.__qualname__),
++            stacklevel=4,
++        )
++
++    return wrapper
++
++
++@_deprecated_warning
++def is_console_configured():
++    pass
++
++
++@_deprecated_warning
++def is_logfile_configured():
++    pass
++
++
++@_deprecated_warning
++def is_logging_configured():
++    pass
++
++
++@_deprecated_warning
++def is_temp_logging_configured():
++    pass
++
++
++@_deprecated_warning
++def is_mp_logging_listener_configured():
++    pass
++
++
++@_deprecated_warning
++def is_mp_logging_configured():
++    pass
++
++
++@_deprecated_warning
++def is_extended_logging_configured():
++    pass
++
++
++class SaltLogQueueHandler(QueueHandler):
++    """
++    Subclassed just to differentiate when debugging
++    """
++
++
++@_deprecated_warning
++def getLogger(name):
++    pass
++
++
++@_deprecated_warning
++def setup_temp_logger(log_level="error"):
++    pass
++
++
++@_deprecated_warning
++def setup_console_logger(log_level="error", log_format=None, date_format=None):
++    pass
++
++
++@_deprecated_warning
++def setup_logfile_logger(
++    log_path,
++    log_level="error",
++    log_format=None,
++    date_format=None,
++    max_bytes=0,
++    backup_count=0,
++):
++    pass
++
++
++@_deprecated_warning
++def setup_extended_logging(opts):
++    pass
++
++
++@_deprecated_warning
++def get_multiprocessing_logging_queue():
++    pass
++
++
++@_deprecated_warning
++def set_multiprocessing_logging_queue(queue):
++    pass
++
++
++@_deprecated_warning
++def get_multiprocessing_logging_level():
++    pass
++
++
++@_deprecated_warning
++def set_multiprocessing_logging_level(log_level):
++    pass
++
++
++@_deprecated_warning
++def set_multiprocessing_logging_level_by_opts(opts):
++    pass
++
++
++@_deprecated_warning
++def setup_multiprocessing_logging(queue=None):
++    pass
++
++
++@_deprecated_warning
++def shutdown_console_logging():
++    pass
++
++
++@_deprecated_warning
++def shutdown_logfile_logging():
++    pass
++
++
++@_deprecated_warning
++def shutdown_temp_logging():
++    pass
++
++
++@_deprecated_warning
++def shutdown_multiprocessing_logging():
++    pass
++
++
++@_deprecated_warning
++def shutdown_multiprocessing_logging_listener(daemonizing=False):
++    pass
++
++
++@_deprecated_warning
++def set_logger_level(logger_name, log_level="error"):
++    pass
++
++
++@_deprecated_warning
++def patch_python_logging_handlers():
++    pass
++
++
++@_deprecated_warning
++def __process_multiprocessing_logging_queue(opts, queue):
++    pass
++
++
++@_deprecated_warning
++def __remove_null_logging_handler():
++    pass
++
++
++@_deprecated_warning
++def __remove_queue_logging_handler():
++    pass
++
++
++@_deprecated_warning
++def __remove_temp_logging_handler():
++    pass
 diff --git a/salt/modules/aptpkg.py b/salt/modules/aptpkg.py
-index ad5450c4151..cd40aea54f1 100644
+index 776052ed08c..013918a0e82 100644
 --- a/salt/modules/aptpkg.py
 +++ b/salt/modules/aptpkg.py
-@@ -3128,7 +3128,7 @@ def expand_repo_def(**kwargs):
-         NOT USABLE IN THE CLI
+@@ -48,6 +48,7 @@ from salt.exceptions import (
+     SaltInvocationError,
+ )
+ from salt.modules.cmdmod import _parse_env
++from salt.utils.versions import warn_until_date
+ 
+ log = logging.getLogger(__name__)
+ 
+@@ -3203,6 +3204,39 @@ def _expand_repo_def(os_name, os_codename=None, **kwargs):
+     return sanitized
+ 
+ 
++def expand_repo_def(**kwargs):
++    """
++    Take a repository definition and expand it to the full pkg repository dict
++    that can be used for comparison.  This is a helper function to make
++    the Debian/Ubuntu apt sources sane for comparison in the pkgrepo states.
++
++    This is designed to be called from pkgrepo states and will have little use
++    being called on the CLI.
++
++    CLI Examples:
++
++    .. code-block:: bash
++
++        NOT USABLE IN THE CLI
++    """
++    warn_until_date(
++        "20260101",
++        "The pkg.expand_repo_def function is deprecated and set for removal "
++        "after {date}. This is only unsed internally by the apt pkg state "
++        "module. If that's not the case, please file an new issue requesting "
++        "the removal of this deprecation warning",
++        stacklevel=3,
++    )
++    if "os_name" not in kwargs:
++        kwargs["os_name"] = __grains__["os"]
++    if "os_codename" not in kwargs:
++        if "lsb_distrib_codename" in kwargs:
++            kwargs["os_codename"] = kwargs["lsb_distrib_codename"]
++        else:
++            kwargs["os_codename"] = __grains__.get("oscodename")
++    return _expand_repo_def(**kwargs)
++
++
+ def _parse_selections(dpkgselection):
      """
-     warn_until_date(
--        "20250101",
-+        "20260101",
-         "The pkg.expand_repo_def function is deprecated and set for removal "
-         "after {date}. This is only unsed internally by the apt pkg state "
-         "module. If that's not the case, please file an new issue requesting "
+     Parses the format from ``dpkg --get-selections`` and return a format that
 diff --git a/salt/modules/cassandra_mod.py b/salt/modules/cassandra_mod.py
-index 029fd08fb9b..db9c8821920 100644
---- a/salt/modules/cassandra_mod.py
+new file mode 100644
+index 00000000000..db9c8821920
+--- /dev/null
 +++ b/salt/modules/cassandra_mod.py
-@@ -45,7 +45,7 @@ def __virtual__():
-         )
- 
-     warn_until_date(
--        "20240101",
+@@ -0,0 +1,218 @@
++"""
++
++.. warning::
++
++    The `cassandra` module is deprecated in favor of the `cassandra_cql`
++    module.
++
++Cassandra NoSQL Database Module
++
++:depends:   - pycassa Cassandra Python adapter
++:configuration:
++    The location of the 'nodetool' command, host, and thrift port needs to be
++    specified via pillar::
++
++        cassandra.nodetool: /usr/local/bin/nodetool
++        cassandra.host: localhost
++        cassandra.thrift_port: 9160
++"""
++
++import logging
++
++import salt.utils.path
++from salt.utils.versions import warn_until_date
++
++log = logging.getLogger(__name__)
++
++
++HAS_PYCASSA = False
++try:
++    from pycassa.system_manager import SystemManager
++
++    HAS_PYCASSA = True
++except ImportError:
++    pass
++
++
++def __virtual__():
++    """
++    Only load if pycassa is available and the system is configured
++    """
++    if not HAS_PYCASSA:
++        return (
++            False,
++            "The cassandra execution module cannot be loaded: pycassa not installed.",
++        )
++
++    warn_until_date(
 +        "20260101",
-         "The cassandra returner is broken and deprecated, and will be removed"
-         " after {date}. Use the cassandra_cql returner instead",
-     )
++        "The cassandra returner is broken and deprecated, and will be removed"
++        " after {date}. Use the cassandra_cql returner instead",
++    )
++
++    if HAS_PYCASSA and salt.utils.path.which("nodetool"):
++        return "cassandra"
++    return (
++        False,
++        "The cassandra execution module cannot be loaded: nodetool not found.",
++    )
++
++
++def _nodetool(cmd):
++    """
++    Internal cassandra nodetool wrapper. Some functions are not
++    available via pycassa so we must rely on nodetool.
++    """
++    nodetool = __salt__["config.option"]("cassandra.nodetool")
++    host = __salt__["config.option"]("cassandra.host")
++    return __salt__["cmd.run_stdout"]("{} -h {} {}".format(nodetool, host, cmd))
++
++
++def _sys_mgr():
++    """
++    Return a pycassa system manager connection object
++    """
++    thrift_port = str(__salt__["config.option"]("cassandra.THRIFT_PORT"))
++    host = __salt__["config.option"]("cassandra.host")
++    return SystemManager("{}:{}".format(host, thrift_port))
++
++
++def compactionstats():
++    """
++    Return compactionstats info
++
++    CLI Example:
++
++    .. code-block:: bash
++
++        salt '*' cassandra.compactionstats
++    """
++    return _nodetool("compactionstats")
++
++
++def version():
++    """
++    Return the cassandra version
++
++    CLI Example:
++
++    .. code-block:: bash
++
++        salt '*' cassandra.version
++    """
++    return _nodetool("version")
++
++
++def netstats():
++    """
++    Return netstats info
++
++    CLI Example:
++
++    .. code-block:: bash
++
++        salt '*' cassandra.netstats
++    """
++    return _nodetool("netstats")
++
++
++def tpstats():
++    """
++    Return tpstats info
++
++    CLI Example:
++
++    .. code-block:: bash
++
++        salt '*' cassandra.tpstats
++    """
++    return _nodetool("tpstats")
++
++
++def info():
++    """
++    Return cassandra node info
++
++    CLI Example:
++
++    .. code-block:: bash
++
++        salt '*' cassandra.info
++    """
++    return _nodetool("info")
++
++
++def ring():
++    """
++    Return cassandra ring info
++
++    CLI Example:
++
++    .. code-block:: bash
++
++        salt '*' cassandra.ring
++    """
++    return _nodetool("ring")
++
++
++def keyspaces():
++    """
++    Return existing keyspaces
++
++    CLI Example:
++
++    .. code-block:: bash
++
++        salt '*' cassandra.keyspaces
++    """
++    sys = _sys_mgr()
++    return sys.list_keyspaces()
++
++
++def column_families(keyspace=None):
++    """
++    Return existing column families for all keyspaces
++    or just the provided one.
++
++    CLI Example:
++
++    .. code-block:: bash
++
++        salt '*' cassandra.column_families
++        salt '*' cassandra.column_families <keyspace>
++    """
++    sys = _sys_mgr()
++    ksps = sys.list_keyspaces()
++
++    if keyspace:
++        if keyspace in ksps:
++            return list(sys.get_keyspace_column_families(keyspace).keys())
++        else:
++            return None
++    else:
++        ret = {}
++        for kspace in ksps:
++            ret[kspace] = list(sys.get_keyspace_column_families(kspace).keys())
++
++        return ret
++
++
++def column_family_definition(keyspace, column_family):
++    """
++    Return a dictionary of column family definitions for the given
++    keyspace/column_family
++
++    CLI Example:
++
++    .. code-block:: bash
++
++        salt '*' cassandra.column_family_definition <keyspace> <column_family>
++
++    """
++    sys = _sys_mgr()
++
++    try:
++        return vars(sys.get_keyspace_column_families(keyspace)[column_family])
++    except Exception:  # pylint: disable=broad-except
++        log.debug("Invalid Keyspace/CF combination")
++        return None
 diff --git a/salt/returners/cassandra_return.py b/salt/returners/cassandra_return.py
-index ac01a4e46cb..5fcc00ee8ce 100644
---- a/salt/returners/cassandra_return.py
+new file mode 100644
+index 00000000000..5fcc00ee8ce
+--- /dev/null
 +++ b/salt/returners/cassandra_return.py
-@@ -53,7 +53,7 @@ def __virtual__():
-     if not HAS_PYCASSA:
-         return False, "Could not import cassandra returner; pycassa is not installed."
-     warn_until_date(
--        "20240101",
+@@ -0,0 +1,96 @@
++"""
++.. warning::
++
++    The `cassandra` returner is deprecated in favor of the `cassandra_cql`
++    returner.
++
++Return data to a Cassandra ColumnFamily
++
++Here's an example Keyspace / ColumnFamily setup that works with this
++returner::
++
++    create keyspace salt;
++    use salt;
++    create column family returns
++      with key_validation_class='UTF8Type'
++      and comparator='UTF8Type'
++      and default_validation_class='UTF8Type';
++
++Required python modules: pycassa
++
++  To use the cassandra returner, append '--return cassandra' to the salt command. ex:
++
++    salt '*' test.ping --return cassandra
++"""
++
++
++import logging
++
++import salt.utils.jid
++from salt.utils.versions import warn_until_date
++
++try:
++    import pycassa  # pylint: disable=import-error
++
++    HAS_PYCASSA = True
++except ImportError:
++    HAS_PYCASSA = False
++
++log = logging.getLogger(__name__)
++
++__opts__ = {
++    "cassandra.servers": ["localhost:9160"],
++    "cassandra.keyspace": "salt",
++    "cassandra.column_family": "returns",
++    "cassandra.consistency_level": "ONE",
++}
++
++# Define the module's virtual name
++__virtualname__ = "cassandra"
++
++
++def __virtual__():
++    if not HAS_PYCASSA:
++        return False, "Could not import cassandra returner; pycassa is not installed."
++    warn_until_date(
 +        "20260101",
-         "The cassandra returner is broken and deprecated, and will be removed"
-         " after {date}. Use the cassandra_cql returner instead",
-     )
++        "The cassandra returner is broken and deprecated, and will be removed"
++        " after {date}. Use the cassandra_cql returner instead",
++    )
++    return __virtualname__
++
++
++def returner(ret):
++    """
++    Return data to a Cassandra ColumnFamily
++    """
++
++    consistency_level = getattr(
++        pycassa.ConsistencyLevel, __opts__["cassandra.consistency_level"]
++    )
++
++    pool = pycassa.ConnectionPool(
++        __opts__["cassandra.keyspace"], __opts__["cassandra.servers"]
++    )
++    ccf = pycassa.ColumnFamily(
++        pool,
++        __opts__["cassandra.column_family"],
++        write_consistency_level=consistency_level,
++    )
++
++    columns = {"fun": ret["fun"], "id": ret["id"]}
++    if isinstance(ret["return"], dict):
++        for key, value in ret["return"].items():
++            columns["return.{}".format(key)] = str(value)
++    else:
++        columns["return"] = str(ret["return"])
++
++    log.debug(columns)
++    ccf.insert(ret["jid"], columns)
++
++
++def prep_jid(nocache=False, passed_jid=None):  # pylint: disable=unused-argument
++    """
++    Do any work necessary to prepare a JID, including sending a custom id
++    """
++    return passed_jid if passed_jid is not None else salt.utils.jid.gen_jid(__opts__)
 diff --git a/salt/returners/django_return.py b/salt/returners/django_return.py
-index 36386875552..474653f3831 100644
---- a/salt/returners/django_return.py
+new file mode 100644
+index 00000000000..474653f3831
+--- /dev/null
 +++ b/salt/returners/django_return.py
-@@ -57,7 +57,7 @@ __virtualname__ = "django"
- 
- def __virtual__():
-     warn_until_date(
--        "20240101",
+@@ -0,0 +1,103 @@
++"""
++.. deprecated:: 3006.0
++
++.. warning::
++
++    This module has been deprecated and will be removed after January 2024.
++
++A returner that will inform a Django system that
++returns are available using Django's signal system.
++
++https://docs.djangoproject.com/en/dev/topics/signals/
++
++It is up to the Django developer to register necessary
++handlers with the signals provided by this returner
++and process returns as necessary.
++
++The easiest way to use signals is to import them from
++this returner directly and then use a decorator to register
++them.
++
++An example Django module that registers a function called
++'returner_callback' with this module's 'returner' function:
++
++.. code-block:: python
++
++    import salt.returners.django_return
++    from django.dispatch import receiver
++
++    @receiver(salt.returners.django_return, sender=returner)
++    def returner_callback(sender, ret):
++        print('I received {0} from {1}'.format(ret, sender))
++
++"""
++# Import Python libraries
++
++import logging
++
++# Import Salt libraries
++import salt.returners
++import salt.utils.jid
++from salt.utils.versions import warn_until_date
++
++log = logging.getLogger(__name__)
++
++HAS_DJANGO = False
++
++try:
++    from django import dispatch  # pylint: disable=E0611
++
++    HAS_DJANGO = True
++except ImportError:
++    HAS_DJANGO = False
++
++# Define this module's virtual name
++__virtualname__ = "django"
++
++
++def __virtual__():
++    warn_until_date(
 +        "20260101",
-         "The django returner is broken and deprecated, and will be removed"
-         " after {date}.",
-     )
++        "The django returner is broken and deprecated, and will be removed"
++        " after {date}.",
++    )
++    if not HAS_DJANGO:
++        return False, "Could not import django returner; django is not installed."
++    return True
++
++
++def returner(ret):
++    """
++    Signal a Django server that a return is available
++    """
++    signaled = dispatch.Signal(providing_args=["ret"]).send(sender="returner", ret=ret)
++
++    for signal in signaled:
++        log.debug(
++            "Django returner function 'returner' signaled %s which responded with %s",
++            signal[0],
++            signal[1],
++        )
++
++
++def save_load(jid, load, minions=None):
++    """
++    Save the load to the specified jid
++    """
++    signaled = dispatch.Signal(providing_args=["jid", "load"]).send(
++        sender="save_load", jid=jid, load=load
++    )
++
++    for signal in signaled:
++        log.debug(
++            "Django returner function 'save_load' signaled %s which responded with %s",
++            signal[0],
++            signal[1],
++        )
++
++
++def prep_jid(nocache=False, passed_jid=None):
++    """
++    Do any work necessary to prepare a JID, including sending a custom ID
++    """
++    return passed_jid if passed_jid is not None else salt.utils.jid.gen_jid(__opts__)
 -- 
-2.46.0
+2.56.1
 

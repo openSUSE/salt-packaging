@@ -1,4 +1,4 @@
-From 8fe1a91fffbae94ebfbc765af1aa8c617ffad9ae Mon Sep 17 00:00:00 2001
+From f62d48b5c3f495319bdb0aed73c6a00fc4ca6ff5 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Pablo=20Su=C3=A1rez=20Hern=C3=A1ndez?=
  <psuarezhernandez@suse.com>
 Date: Thu, 27 Aug 2026 10:07:28 +0100
@@ -54,40 +54,26 @@ Signed-off-by: Ismael Luceno <iluceno@suse.de>
 Co-authored-by: Timo Eisenmann <eisenmann@b1-systems.de>
 Co-authored-by: Ismael Luceno <iluceno@suse.de>
 ---
- changelog/68906.fixed.md                      |   6 +
  conf/master                                   |  12 +
  conf/suse/master                              |  12 +
  doc/ref/configuration/master.rst              |  49 +++
  doc/topics/tutorials/gitfs.rst                |   1 +
- .../windows/windows-package-manager.rst       |  11 +
+ .../windows/windows-package-manager.rst       |   9 +
  pkg/common/conf/master                        |  12 +
  salt/config/__init__.py                       |   9 +
  salt/fileserver/gitfs.py                      |   1 +
  salt/pillar/git_pillar.py                     |  10 +-
  salt/runners/winrepo.py                       |   2 +-
- salt/utils/gitfs.py                           |  50 +++-
+ salt/utils/gitfs.py                           |  49 ++-
  .../unit/fileserver/gitfs/test_gitfs.py       |   1 +
  .../fileserver/gitfs/test_gitfs_config.py     |   1 +
  tests/pytests/unit/test_master.py             |   1 +
  tests/pytests/unit/utils/test_gitfs.py        | 282 ++++++++++++++----
  tests/support/gitfs.py                        |   1 +
- 17 files changed, 398 insertions(+), 63 deletions(-)
- create mode 100644 changelog/68906.fixed.md
+ 16 files changed, 389 insertions(+), 63 deletions(-)
 
-diff --git a/changelog/68906.fixed.md b/changelog/68906.fixed.md
-new file mode 100644
-index 00000000000..9502c8b49ff
---- /dev/null
-+++ b/changelog/68906.fixed.md
-@@ -0,0 +1,6 @@
-+Fixed gitfs, git_pillar and winrepo ignoring proxy configuration. The new
-+``gitfs_proxy``, ``git_pillar_proxy`` and ``winrepo_proxy`` options (also
-+settable per remote as ``proxy``) are enforced as ``http.proxy`` in each
-+cached repository's git config, and the pygit2 provider now enables proxy
-+lookup when fetching, which it previously never did. Backport of the proxy
-+support added in 3008.0.
 diff --git a/conf/master b/conf/master
-index acff94abec5..351777d2e8b 100644
+index 5229eab9c32..c28e5baafb9 100644
 --- a/conf/master
 +++ b/conf/master
 @@ -836,6 +836,11 @@ syndic_user: salt
@@ -113,7 +99,7 @@ index acff94abec5..351777d2e8b 100644
  # Specifies whether or not to ignore SSL certificate errors when contacting
  # the remote repository.
  #git_pillar_ssl_verify: False
-@@ -1273,6 +1282,9 @@ syndic_user: salt
+@@ -1274,6 +1283,9 @@ syndic_user: salt
  # List of git repositories to include with the local repo:
  #winrepo_remotes_ng:
  #  - 'https://github.com/saltstack/salt-winrepo-ng.git'
@@ -124,7 +110,7 @@ index acff94abec5..351777d2e8b 100644
  
  #####  Windows Software Repo settings - Pre 2015.8 #####
 diff --git a/conf/suse/master b/conf/suse/master
-index 7168441dc41..74f56e45650 100644
+index 863d8790240..0ac611aacf7 100644
 --- a/conf/suse/master
 +++ b/conf/suse/master
 @@ -764,6 +764,11 @@ syndic_user: salt
@@ -150,7 +136,7 @@ index 7168441dc41..74f56e45650 100644
  # Specifies whether or not to ignore SSL certificate errors when contacting
  # the remote repository.
  #git_pillar_ssl_verify: False
-@@ -1164,6 +1173,9 @@ syndic_user: salt
+@@ -1165,6 +1174,9 @@ syndic_user: salt
  # List of git repositories to include with the local repo:
  #winrepo_remotes_ng:
  #  - 'https://github.com/saltstack/salt-winrepo-ng.git'
@@ -161,10 +147,10 @@ index 7168441dc41..74f56e45650 100644
  
  #####  Windows Software Repo settings - Pre 2015.8 #####
 diff --git a/doc/ref/configuration/master.rst b/doc/ref/configuration/master.rst
-index 34b1c0e327e..b8c88cc7575 100644
+index 2805a65a2a6..5e76519ef78 100644
 --- a/doc/ref/configuration/master.rst
 +++ b/doc/ref/configuration/master.rst
-@@ -3162,6 +3162,23 @@ be a better option.
+@@ -3302,6 +3302,23 @@ be a better option.
  .. versionchanged:: 2016.11.0
      The default config value changed from ``False`` to ``True``.
  
@@ -188,7 +174,7 @@ index 34b1c0e327e..b8c88cc7575 100644
  .. conf_master:: gitfs_mountpoint
  
  ``gitfs_mountpoint``
-@@ -4653,6 +4670,22 @@ In the 2016.11.0 release, the default config value changed from ``False`` to
+@@ -4793,6 +4810,22 @@ In the 2016.11.0 release, the default config value changed from ``False`` to
      pygit2 only supports disabling SSL verification in versions 0.23.2 and
      newer.
  
@@ -211,7 +197,7 @@ index 34b1c0e327e..b8c88cc7575 100644
  .. conf_master:: git_pillar_global_lock
  
  ``git_pillar_global_lock``
-@@ -6012,6 +6045,22 @@ In the 2016.11.0 release, the default config value changed from ``False`` to
+@@ -6183,6 +6216,22 @@ In the 2016.11.0 release, the default config value changed from ``False`` to
  
      winrepo_ssl_verify: True
  
@@ -235,10 +221,10 @@ index 34b1c0e327e..b8c88cc7575 100644
  ------------------------------
  
 diff --git a/doc/topics/tutorials/gitfs.rst b/doc/topics/tutorials/gitfs.rst
-index 0c85b61445b..4e8879aec44 100644
+index 71ecefcd90a..f7c1eb3e288 100644
 --- a/doc/topics/tutorials/gitfs.rst
 +++ b/doc/topics/tutorials/gitfs.rst
-@@ -339,6 +339,7 @@ configured gitfs remotes):
+@@ -264,6 +264,7 @@ configured gitfs remotes):
  * :conf_master:`gitfs_disable_saltenv_mapping` (new in 2018.3.0)
  * :conf_master:`gitfs_ref_types` (new in 2018.3.0)
  * :conf_master:`gitfs_update_interval` (new in 2018.3.0)
@@ -247,10 +233,10 @@ index 0c85b61445b..4e8879aec44 100644
  .. note::
      pygit2 only supports disabling SSL verification in versions 0.23.2 and
 diff --git a/doc/topics/windows/windows-package-manager.rst b/doc/topics/windows/windows-package-manager.rst
-index 100c85504f3..7b3fc264d08 100644
+index 40cd0b610ff..71470a3fe24 100644
 --- a/doc/topics/windows/windows-package-manager.rst
 +++ b/doc/topics/windows/windows-package-manager.rst
-@@ -98,6 +98,7 @@ master:
+@@ -191,6 +191,7 @@ master:
  - :conf_master:`winrepo_branch`
  - :conf_master:`winrepo_provider`
  - :conf_master:`winrepo_ssl_verify`
@@ -258,7 +244,7 @@ index 100c85504f3..7b3fc264d08 100644
  
  See :ref:`here <winrepo-master-config-opts>` for detailed information on all
  master config options for winrepo.
-@@ -190,6 +191,16 @@ winrepo_ssl_verify
+@@ -282,6 +283,14 @@ winrepo_ssl_verify
  Ignore SSL certificate errors when contacting remote repository. Default is
  ``False``
  
@@ -270,13 +256,11 @@ index 100c85504f3..7b3fc264d08 100644
 +The proxy server used for connecting to remote repositories. Default is ``''``,
 +meaning no proxy will be used.
 +
-+.. _master-config-pygit2:
-+
- Master Configuration (pygit2)
- =============================
+ .. _master-config-pygit2:
  
+ Master Configuration (pygit2)
 diff --git a/pkg/common/conf/master b/pkg/common/conf/master
-index fcad1961c10..6b0970d7bfe 100644
+index 4f0fa646d49..2e5f518fbe3 100644
 --- a/pkg/common/conf/master
 +++ b/pkg/common/conf/master
 @@ -835,6 +835,11 @@ user: salt
@@ -302,7 +286,7 @@ index fcad1961c10..6b0970d7bfe 100644
  # Specifies whether or not to ignore SSL certificate errors when contacting
  # the remote repository.
  #git_pillar_ssl_verify: False
-@@ -1272,6 +1281,9 @@ user: salt
+@@ -1273,6 +1282,9 @@ user: salt
  # List of git repositories to include with the local repo:
  #winrepo_remotes_ng:
  #  - 'https://github.com/saltstack/salt-winrepo-ng.git'
@@ -313,10 +297,10 @@ index fcad1961c10..6b0970d7bfe 100644
  
  #####  Windows Software Repo settings - Pre 2015.8 #####
 diff --git a/salt/config/__init__.py b/salt/config/__init__.py
-index cfd55faf47e..a328feeaeec 100644
+index 7c62eed794d..ceea147361d 100644
 --- a/salt/config/__init__.py
 +++ b/salt/config/__init__.py
-@@ -562,6 +562,7 @@ VALID_OPTS = immutabletypes.freeze(
+@@ -582,6 +582,7 @@ VALID_OPTS = immutabletypes.freeze(
          "git_pillar_refspecs": list,
          "git_pillar_includes": bool,
          "git_pillar_verify_config": bool,
@@ -324,7 +308,7 @@ index cfd55faf47e..a328feeaeec 100644
          # NOTE: gitfs_base, gitfs_fallback, gitfs_mountpoint, and gitfs_root omitted
          # here because their values could conceivably be loaded as non-string types,
          # which is OK because gitfs will normalize them to strings. But rather than
-@@ -579,6 +580,7 @@ VALID_OPTS = immutabletypes.freeze(
+@@ -599,6 +600,7 @@ VALID_OPTS = immutabletypes.freeze(
          "gitfs_ref_types": list,
          "gitfs_refspecs": list,
          "gitfs_disable_saltenv_mapping": bool,
@@ -332,7 +316,7 @@ index cfd55faf47e..a328feeaeec 100644
          "hgfs_remotes": list,
          "hgfs_mountpoint": str,
          "hgfs_root": str,
-@@ -748,6 +750,7 @@ VALID_OPTS = immutabletypes.freeze(
+@@ -772,6 +774,7 @@ VALID_OPTS = immutabletypes.freeze(
          "winrepo_remotes": list,
          "winrepo_remotes_ng": list,
          "winrepo_ssl_verify": bool,
@@ -340,7 +324,7 @@ index cfd55faf47e..a328feeaeec 100644
          "winrepo_user": str,
          "winrepo_password": str,
          "winrepo_insecure_auth": bool,
-@@ -1130,6 +1133,7 @@ DEFAULT_MINION_OPTS = immutabletypes.freeze(
+@@ -1172,6 +1175,7 @@ DEFAULT_MINION_OPTS = immutabletypes.freeze(
          "git_pillar_passphrase": "",
          "git_pillar_refspecs": _DFLT_REFSPECS,
          "git_pillar_includes": True,
@@ -348,15 +332,15 @@ index cfd55faf47e..a328feeaeec 100644
          "gitfs_remotes": [],
          "gitfs_mountpoint": "",
          "gitfs_root": "",
-@@ -1149,6 +1153,7 @@ DEFAULT_MINION_OPTS = immutabletypes.freeze(
+@@ -1191,6 +1195,7 @@ DEFAULT_MINION_OPTS = immutabletypes.freeze(
          "gitfs_ref_types": ["branch", "tag", "sha"],
          "gitfs_refspecs": _DFLT_REFSPECS,
          "gitfs_disable_saltenv_mapping": False,
 +        "gitfs_proxy": "",
          "unique_jid": False,
-         "hash_type": "sha256",
+         "hash_type": DEFAULT_HASH_TYPE,
          "optimization_order": [0, 1, 2],
-@@ -1244,6 +1249,7 @@ DEFAULT_MINION_OPTS = immutabletypes.freeze(
+@@ -1290,6 +1295,7 @@ DEFAULT_MINION_OPTS = immutabletypes.freeze(
          "winrepo_branch": "master",
          "winrepo_fallback": "",
          "winrepo_ssl_verify": True,
@@ -364,7 +348,7 @@ index cfd55faf47e..a328feeaeec 100644
          "winrepo_user": "",
          "winrepo_password": "",
          "winrepo_insecure_auth": False,
-@@ -1385,6 +1391,7 @@ DEFAULT_MASTER_OPTS = immutabletypes.freeze(
+@@ -1439,6 +1445,7 @@ DEFAULT_MASTER_OPTS = immutabletypes.freeze(
          "git_pillar_refspecs": _DFLT_REFSPECS,
          "git_pillar_includes": True,
          "git_pillar_verify_config": True,
@@ -372,7 +356,7 @@ index cfd55faf47e..a328feeaeec 100644
          "gitfs_remotes": [],
          "gitfs_mountpoint": "",
          "gitfs_root": "",
-@@ -1404,6 +1411,7 @@ DEFAULT_MASTER_OPTS = immutabletypes.freeze(
+@@ -1458,6 +1465,7 @@ DEFAULT_MASTER_OPTS = immutabletypes.freeze(
          "gitfs_ref_types": ["branch", "tag", "sha"],
          "gitfs_refspecs": _DFLT_REFSPECS,
          "gitfs_disable_saltenv_mapping": False,
@@ -380,7 +364,7 @@ index cfd55faf47e..a328feeaeec 100644
          "hgfs_remotes": [],
          "hgfs_mountpoint": "",
          "hgfs_root": "",
-@@ -1571,6 +1579,7 @@ DEFAULT_MASTER_OPTS = immutabletypes.freeze(
+@@ -1626,6 +1634,7 @@ DEFAULT_MASTER_OPTS = immutabletypes.freeze(
          "winrepo_branch": "master",
          "winrepo_fallback": "",
          "winrepo_ssl_verify": True,
@@ -389,10 +373,10 @@ index cfd55faf47e..a328feeaeec 100644
          "winrepo_password": "",
          "winrepo_insecure_auth": False,
 diff --git a/salt/fileserver/gitfs.py b/salt/fileserver/gitfs.py
-index 968e2c9ebfe..ac936d449f0 100644
+index 3f947d2384c..9bb92c10bf7 100644
 --- a/salt/fileserver/gitfs.py
 +++ b/salt/fileserver/gitfs.py
-@@ -65,6 +65,7 @@ PER_REMOTE_OVERRIDES = (
+@@ -64,6 +64,7 @@ PER_REMOTE_OVERRIDES = (
      "disable_saltenv_mapping",
      "ref_types",
      "update_interval",
@@ -401,10 +385,10 @@ index 968e2c9ebfe..ac936d449f0 100644
  PER_REMOTE_ONLY = ("all_saltenvs", "name", "saltenv")
  
 diff --git a/salt/pillar/git_pillar.py b/salt/pillar/git_pillar.py
-index 6256e6040ee..26003935cba 100644
+index d28a22a26b0..12914f510f1 100644
 --- a/salt/pillar/git_pillar.py
 +++ b/salt/pillar/git_pillar.py
-@@ -398,7 +398,15 @@ import salt.utils.versions
+@@ -420,7 +420,15 @@ import salt.utils.versions
  from salt.exceptions import FileserverConfigError
  from salt.pillar import Pillar
  
@@ -422,7 +406,7 @@ index 6256e6040ee..26003935cba 100644
  GLOBAL_ONLY = ("branch",)
  
 diff --git a/salt/runners/winrepo.py b/salt/runners/winrepo.py
-index 9e31040884c..128f31ee970 100644
+index fa58397a48c..0da7d57d806 100644
 --- a/salt/runners/winrepo.py
 +++ b/salt/runners/winrepo.py
 @@ -21,7 +21,7 @@ from salt.exceptions import CommandExecutionError, SaltRenderError
@@ -435,10 +419,10 @@ index 9e31040884c..128f31ee970 100644
  # Fall back to default per-remote-only. This isn't technically needed since
  # salt.utils.gitfs.GitBase.__init__ will default to
 diff --git a/salt/utils/gitfs.py b/salt/utils/gitfs.py
-index f0a3e6ea5cf..4e23e6422a8 100644
+index 6e9b3195053..e56cddf53bc 100644
 --- a/salt/utils/gitfs.py
 +++ b/salt/utils/gitfs.py
-@@ -789,6 +789,7 @@ class GitProvider:
+@@ -828,6 +828,7 @@ class GitProvider:
              # 1. Fetch URL
              # 2. refspecs used in fetch
              # 3. http.sslVerify
@@ -446,7 +430,7 @@ index f0a3e6ea5cf..4e23e6422a8 100644
              conf_changed = False
              remote_section = 'remote "origin"'
  
-@@ -870,6 +871,31 @@ class GitProvider:
+@@ -909,6 +910,31 @@ class GitProvider:
                  )
                  conf_changed = True
  
@@ -478,7 +462,7 @@ index f0a3e6ea5cf..4e23e6422a8 100644
              # Write changes, if necessary
              if conf_changed:
                  with salt.utils.files.fopen(git_config, "w") as fp_:
-@@ -1921,6 +1947,17 @@ class Pygit2(GitProvider):
+@@ -2044,6 +2070,17 @@ class Pygit2(GitProvider):
          if os.path.exists(git_config) and PYGIT2_VERSION >= Version("0.28.0"):
              self.repo.config.add_file(git_config)
  
@@ -496,13 +480,13 @@ index f0a3e6ea5cf..4e23e6422a8 100644
          return new
  
      def dir_list(self, tgt_env):
-@@ -1992,8 +2029,17 @@ class Pygit2(GitProvider):
+@@ -2124,9 +2161,17 @@ class Pygit2(GitProvider):
          """
          origin = self.repo.remotes[0]
          refs_pre = self.repo.listall_references()
 -        fetch_kwargs = {}
+ 
 -        # pygit2 radically changed fetchiing in 0.23.2
-+
 +        # The "proxy" argument was added on 1.6.0
 +        if PYGIT2_VERSION >= Version("1.6.0"):
 +            fetch_kwargs = {"proxy": True}
@@ -529,7 +513,7 @@ index 18d3893a5d0..c320cff43cc 100644
          "gitfs_disable_saltenv_mapping": False,
          "gitfs_ref_types": ["branch", "tag", "sha"],
 diff --git a/tests/pytests/unit/fileserver/gitfs/test_gitfs_config.py b/tests/pytests/unit/fileserver/gitfs/test_gitfs_config.py
-index ca502f716f3..968967f5447 100644
+index 5e32789ea82..049d7b1dcf5 100644
 --- a/tests/pytests/unit/fileserver/gitfs/test_gitfs_config.py
 +++ b/tests/pytests/unit/fileserver/gitfs/test_gitfs_config.py
 @@ -58,6 +58,7 @@ def configure_loader_modules(tmp_path):
@@ -541,10 +525,10 @@ index ca502f716f3..968967f5447 100644
          "gitfs_disable_saltenv_mapping": False,
          "gitfs_ref_types": ["branch", "tag", "sha"],
 diff --git a/tests/pytests/unit/test_master.py b/tests/pytests/unit/test_master.py
-index 6aba734b64e..012986a4916 100644
+index 462329b0c9e..c8e6c5f46b6 100644
 --- a/tests/pytests/unit/test_master.py
 +++ b/tests/pytests/unit/test_master.py
-@@ -384,6 +384,7 @@ def _git_pillar_base_config(tmp_path):
+@@ -391,6 +391,7 @@ def _git_pillar_base_config(tmp_path):
          "git_pillar_root": "",
          "git_pillar_env": "",
          "git_pillar_fallback": "",
@@ -553,10 +537,11 @@ index 6aba734b64e..012986a4916 100644
  
  
 diff --git a/tests/pytests/unit/utils/test_gitfs.py b/tests/pytests/unit/utils/test_gitfs.py
-index 4ab8e7735f0..3cc0709d487 100644
+index 6fd277099a3..03413f8a176 100644
 --- a/tests/pytests/unit/utils/test_gitfs.py
 +++ b/tests/pytests/unit/utils/test_gitfs.py
-@@ -1,13 +1,18 @@
+@@ -1,14 +1,19 @@
+ import importlib
  import os
  import time
 +from types import SimpleNamespace
@@ -575,7 +560,7 @@ index 4ab8e7735f0..3cc0709d487 100644
  from tests.support.helpers import patched_environ
  from tests.support.mock import MagicMock, patch
  
-@@ -156,69 +161,99 @@ def _prepare_remote_repository_pygit2(tmp_path):
+@@ -187,69 +192,99 @@ def _prepare_remote_repository_pygit2(tmp_path):
  
  
  @pytest.fixture
@@ -734,7 +719,7 @@ index 4ab8e7735f0..3cc0709d487 100644
  
  
  @pytest.mark.skipif(not HAS_PYGIT2, reason="This host lacks proper pygit2 support")
-@@ -265,6 +300,135 @@ def test_get_cachedir_basename_pygit2(_prepare_provider):
+@@ -300,6 +335,135 @@ def test_get_cachedir_basename_pygit2(_prepare_provider):
      assert "_" == _prepare_provider.get_cache_basename()
  
  
@@ -871,10 +856,10 @@ index 4ab8e7735f0..3cc0709d487 100644
  def test_find_file(tmp_path):
      opts = {
 diff --git a/tests/support/gitfs.py b/tests/support/gitfs.py
-index ee59f5ce53c..737aaf43fb9 100644
+index fc2cf420009..a49a1155a70 100644
 --- a/tests/support/gitfs.py
 +++ b/tests/support/gitfs.py
-@@ -51,6 +51,7 @@ _OPTS = freeze(
+@@ -79,6 +79,7 @@ _OPTS = freeze(
          "git_pillar_env": "",
          "git_pillar_fallback": "",
          "git_pillar_root": "",
@@ -883,5 +868,5 @@ index ee59f5ce53c..737aaf43fb9 100644
          "git_pillar_global_lock": True,
          "git_pillar_user": "",
 -- 
-2.55.0
+2.56.1
 

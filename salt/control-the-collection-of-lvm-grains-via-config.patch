@@ -1,4 +1,4 @@
-From fcb43735942ca1b796f656d5647e49a93f770bb2 Mon Sep 17 00:00:00 2001
+From cee0aed8aad5ef79526daae8ca9281ac84aeff93 Mon Sep 17 00:00:00 2001
 From: Alexander Graul <agraul@suse.com>
 Date: Tue, 10 Jan 2023 15:04:01 +0100
 Subject: [PATCH] Control the collection of lvm grains via config
@@ -17,7 +17,7 @@ disable these grains in the minion config by setting
  1 file changed, 4 insertions(+)
 
 diff --git a/salt/grains/lvm.py b/salt/grains/lvm.py
-index 586b187ddb..f5c406cb44 100644
+index bb08de96e8b..411f06e594c 100644
 --- a/salt/grains/lvm.py
 +++ b/salt/grains/lvm.py
 @@ -17,6 +17,10 @@ __salt__ = {
@@ -32,6 +32,5 @@ index 586b187ddb..f5c406cb44 100644
      """
      Return list of LVM devices
 -- 
-2.39.2
-
+2.56.1
 

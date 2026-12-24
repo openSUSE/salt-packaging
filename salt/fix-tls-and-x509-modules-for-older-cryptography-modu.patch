@@ -1,16 +1,16 @@
-From 7f15657c26c4e5e9fabc72f4da2d9a91353d5d3a Mon Sep 17 00:00:00 2001
+From 73e2766da8fb005d2329f947dbb7193eb090b85a Mon Sep 17 00:00:00 2001
 From: Marek Czernek <marek.czernek@suse.com>
 Date: Tue, 11 Nov 2025 08:46:20 +0100
 Subject: [PATCH] Fix tls and x509 modules for older cryptography
  module (#737)
 
 ---
- salt/modules/tls.py  |  73 +++++++++++++++++-------
+ salt/modules/tls.py  |  75 ++++++++++++++++++-------
  salt/modules/x509.py | 128 +++++++++++++++++++++++++++++++++++--------
- 2 files changed, 158 insertions(+), 43 deletions(-)
+ 2 files changed, 159 insertions(+), 44 deletions(-)
 
 diff --git a/salt/modules/tls.py b/salt/modules/tls.py
-index 9d29bd1e9b..4d7db87f93 100644
+index 35732fa27b8..c1d6963a8cb 100644
 --- a/salt/modules/tls.py
 +++ b/salt/modules/tls.py
 @@ -104,6 +104,7 @@ import logging
@@ -19,9 +19,9 @@ index 9d29bd1e9b..4d7db87f93 100644
  import re
 +import sys
  import time
- from datetime import datetime
+ from datetime import datetime, timedelta
  
-@@ -1594,6 +1595,9 @@ def create_pkcs12(ca_name, CN, passphrase="", cacert_path=None, replace=False):
+@@ -1700,6 +1701,9 @@ def create_pkcs12(ca_name, CN, passphrase="", cacert_path=None, replace=False):
  
          salt '*' tls.create_pkcs12 test localhost
      """
@@ -31,7 +31,7 @@ index 9d29bd1e9b..4d7db87f93 100644
      set_ca_path(cacert_path)
      p12_path = f"{cert_base_path()}/{ca_name}/certs/{CN}.p12"
      ca_cert_path = f"{cert_base_path()}/{ca_name}/{ca_name}_ca_cert.crt"
-@@ -1605,7 +1609,12 @@ def create_pkcs12(ca_name, CN, passphrase="", cacert_path=None, replace=False):
+@@ -1711,7 +1715,12 @@ def create_pkcs12(ca_name, CN, passphrase="", cacert_path=None, replace=False):
  
      try:
          with salt.utils.files.fopen(ca_cert_path, "rb") as fhr:
@@ -45,7 +45,7 @@ index 9d29bd1e9b..4d7db87f93 100644
      except OSError:
          return 'There is no CA named "{}"'.format(ca_name)
      except ValueError as e:
-@@ -1613,34 +1622,58 @@ def create_pkcs12(ca_name, CN, passphrase="", cacert_path=None, replace=False):
+@@ -1719,34 +1728,58 @@ def create_pkcs12(ca_name, CN, passphrase="", cacert_path=None, replace=False):
  
      try:
          with salt.utils.files.fopen(cert_path, "rb") as fhr:
@@ -94,13 +94,7 @@ index 9d29bd1e9b..4d7db87f93 100644
 +            )
      else:
 -        encryption_algorithm = cryptography_serialization.NoEncryption()
-+        if passphrase:
-+            encryption_algorithm = cryptography_serialization.BestAvailableEncryption(
-+                salt.utils.stringutils.to_bytes(passphrase)
-+            )
-+        else:
-+            encryption_algorithm = cryptography_serialization.NoEncryption()
- 
+-
 -    pkcs12 = cryptography_pkcs12.serialize_key_and_certificates(
 -        name=salt.utils.stringutils.to_bytes(CN),
 -        key=key,
@@ -108,6 +102,13 @@ index 9d29bd1e9b..4d7db87f93 100644
 -        cas=[ca_cert],
 -        encryption_algorithm=encryption_algorithm,
 -    )
++        if passphrase:
++            encryption_algorithm = cryptography_serialization.BestAvailableEncryption(
++                salt.utils.stringutils.to_bytes(passphrase)
++            )
++        else:
++            encryption_algorithm = cryptography_serialization.NoEncryption()
++
 +        pkcs12 = cryptography_pkcs12.serialize_key_and_certificates(
 +            name=salt.utils.stringutils.to_bytes(CN),
 +            key=key,
@@ -124,10 +125,10 @@ index 9d29bd1e9b..4d7db87f93 100644
      return 'Created PKCS#12 Certificate for "{0}": "{1}/{2}/certs/{0}.p12"'.format(
          CN,
 diff --git a/salt/modules/x509.py b/salt/modules/x509.py
-index 164541fc76..373e394856 100644
+index 9a6e331a863..d4cac8b73b7 100644
 --- a/salt/modules/x509.py
 +++ b/salt/modules/x509.py
-@@ -32,16 +32,20 @@ import tempfile
+@@ -33,15 +33,19 @@ from collections import OrderedDict
  
  import salt.exceptions
  import salt.utils.data
@@ -139,7 +140,6 @@ index 164541fc76..373e394856 100644
  import salt.utils.versions
 -import salt.utils.x509 as x509util
  from salt.state import STATE_INTERNAL_KEYWORDS as _STATE_INTERNAL_KEYWORDS
- from salt.utils.odict import OrderedDict
  
 +# Necessary for OSes with older cryptography module
 +COMPAT_MODE = sys.version_info < (3,12)
@@ -161,11 +161,7 @@ index 164541fc76..373e394856 100644
 +                rev_cert = read_certificate(rev_item["certificate"])
 +                rev_item["serial_number"] = rev_cert["Serial Number"]
 +                rev_item["not_after"] = rev_cert["Not After"]
- 
--    for rev_item in revoked:
--        if "reason" in rev_item:
--            salt.utils.dictupdate.set_dict_key_value(
--                rev_item, "extensions:CRLReason", rev_item["reason"]
++
 +            serial_number = rev_item["serial_number"].replace(":", "")
 +            # OpenSSL bindings requires this to be a non-unicode string
 +            serial_number = salt.utils.stringutils.to_bytes(serial_number)
@@ -181,7 +177,11 @@ index 164541fc76..373e394856 100644
 +                rev_item["revocation_date"] = datetime.datetime.now().strftime(
 +                    "%Y-%m-%d %H:%M:%S"
 +                )
-+
+ 
+-    for rev_item in revoked:
+-        if "reason" in rev_item:
+-            salt.utils.dictupdate.set_dict_key_value(
+-                rev_item, "extensions:CRLReason", rev_item["reason"]
 +            rev_date = datetime.datetime.strptime(
 +                rev_item["revocation_date"], "%Y-%m-%d %H:%M:%S"
              )
@@ -254,9 +254,7 @@ index 164541fc76..373e394856 100644
 +                salt.utils.dictupdate.set_dict_key_value(
 +                    rev_item, "extensions:CRLReason", rev_item["reason"]
 +                )
- 
--    crl = builder.sign(private_key_obj, algorithm=hashing_algorithm)
--    crl_bytes = crl.public_bytes(x509util.serialization.Encoding.PEM)
++
 +        builder, private_key_obj = x509util.build_crl(
 +            signing_private_key=signing_private_key,
 +            signing_private_key_passphrase=signing_private_key_passphrase,
@@ -265,26 +263,28 @@ index 164541fc76..373e394856 100644
 +            signing_cert=signing_cert,
 +            days_valid=days_valid,
 +        )
- 
--    if text:
--        return crl_bytes.decode()
++
 +        if digest:
 +            hashing_algorithm = x509util.get_hashing_algorithm(digest)
 +        else:
 +            log.warning("No digest specified. The default md5 digest will be used.")
 +            hashing_algorithm = x509util.get_hashing_algorithm("MD5")
  
--    return write_pem(text=crl_bytes, path=path, pem_type="X509 CRL")
+-    crl = builder.sign(private_key_obj, algorithm=hashing_algorithm)
+-    crl_bytes = crl.public_bytes(x509util.serialization.Encoding.PEM)
 +        crl = builder.sign(private_key_obj, algorithm=hashing_algorithm)
 +        crl_bytes = crl.public_bytes(x509util.serialization.Encoding.PEM)
-+
+ 
+-    if text:
+-        return crl_bytes.decode()
 +        if text:
 +            return crl_bytes.decode()
-+
+ 
+-    return write_pem(text=crl_bytes, path=path, pem_type="X509 CRL")
 +        return write_pem(text=crl_bytes, path=path, pem_type="X509 CRL")
  
  
  def sign_remote_certificate(argdic, **kwargs):
 -- 
-2.51.1
+2.56.1
 

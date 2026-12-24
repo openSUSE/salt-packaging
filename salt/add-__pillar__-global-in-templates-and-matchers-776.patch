@@ -1,4 +1,4 @@
-From 3cc335e77e564f7c1e68c95bed6e45d84bc0dc1a Mon Sep 17 00:00:00 2001
+From 88de0ed58823a3d7ec642b3dbee4a0896469cf39 Mon Sep 17 00:00:00 2001
 From: Marek Czernek <marek.czernek@suse.com>
 Date: Thu, 10 Sep 2026 12:03:16 +0200
 Subject: [PATCH] Add `__pillar__` global in templates and matchers
@@ -29,22 +29,24 @@ Fixup
 ---------
 
 Co-authored-by: Daniel A. Wozniak <dwozniak@vmware.com>
+
+Access pillar data while rendering (bsc#1293474)
 ---
- salt/loader/__init__.py                  | 17 ++++++++++++++++-
- salt/matchers/confirm_top.py             |  6 +++++-
- salt/matchers/pillar_exact_match.py      | 11 ++++++++---
- salt/matchers/pillar_match.py            | 11 ++++++++---
- salt/matchers/pillar_pcre_match.py       | 11 ++++++++---
- salt/pillar/__init__.py                  | 17 +++++++++++++----
- tests/pytests/unit/pillar/test_pillar.py | 24 +++++++++++++++++++++++-
- tests/unit/test_pillar.py                |  1 +
- 8 files changed, 82 insertions(+), 16 deletions(-)
+ salt/loader/__init__.py                  | 20 +++++++++++++++-
+ salt/matchers/confirm_top.py             |  6 ++++-
+ salt/matchers/pillar_exact_match.py      | 11 ++++++---
+ salt/matchers/pillar_match.py            | 11 ++++++---
+ salt/matchers/pillar_pcre_match.py       | 11 ++++++---
+ salt/pillar/__init__.py                  | 23 +++++++++++++++----
+ tests/pytests/unit/pillar/test_pillar.py | 24 +++++++++++++++++++-
+ tests/pytests/unit/test_pillar.py        | 29 +++++++++++++++++++++---
+ 8 files changed, 115 insertions(+), 20 deletions(-)
 
 diff --git a/salt/loader/__init__.py b/salt/loader/__init__.py
-index b41cc64b8e6..f09c6615909 100644
+index 6ce1cc24aea..fe6b5a508c3 100644
 --- a/salt/loader/__init__.py
 +++ b/salt/loader/__init__.py
-@@ -418,19 +418,34 @@ def metaproxy(opts, loaded_base_name=None):
+@@ -479,19 +479,34 @@ def metaproxy(opts, loaded_base_name=None):
      )
  
  
@@ -80,11 +82,28 @@ index b41cc64b8e6..f09c6615909 100644
      )
  
  
+@@ -988,6 +1003,7 @@ def render(
+     proxy=None,
+     context=None,
+     file_client=None,
++    pillar=None,
+     loaded_base_name=None,
+ ):
+     """
+@@ -1011,6 +1027,8 @@ def render(
+         "__context__": context,
+         "__file_client__": file_client,
+     }
++    if pillar is not None:
++        pack["__pillar__"] = pillar
+ 
+     if states:
+         pack["__states__"] = states
 diff --git a/salt/matchers/confirm_top.py b/salt/matchers/confirm_top.py
-index d2edc99d8f8..659cd5c772a 100644
+index 8bb1a77a392..f582294c9a5 100644
 --- a/salt/matchers/confirm_top.py
 +++ b/salt/matchers/confirm_top.py
-@@ -24,7 +24,11 @@ def confirm_top(match, data, nodegroups=None):
+@@ -25,7 +25,11 @@ def confirm_top(match, data, nodegroups=None):
      if "matchers" in __context__:
          matchers = __context__["matchers"]
      else:
@@ -169,12 +188,12 @@ index ba76a26fa4b..8c627fc80ac 100644
      return salt.utils.data.subdict_match(
          pillar, tgt, delimiter=delimiter, regex_match=True
 diff --git a/salt/pillar/__init__.py b/salt/pillar/__init__.py
-index 0b532aca5ed..599a236b17e 100644
+index 706c784b72e..46e66524ab3 100644
 --- a/salt/pillar/__init__.py
 +++ b/salt/pillar/__init__.py
-@@ -572,6 +572,12 @@ class Pillar:
-         self.saltenv = saltenv
+@@ -568,6 +568,12 @@ class Pillar:
          self.client = salt.fileclient.get_file_client(self.opts, True)
+         self.fileclient = salt.fileclient.get_file_client(self.opts, False)
          self.avail = self.__gather_avail()
 +        self.pillar_data = self.opts.get("pillar", {})
 +        if not isinstance(self.pillar_data, dict):
@@ -185,7 +204,7 @@ index 0b532aca5ed..599a236b17e 100644
  
          if opts.get("file_client", "") == "local" and not opts.get(
              "use_master_when_local", False
-@@ -589,7 +595,9 @@ class Pillar:
+@@ -598,7 +604,9 @@ class Pillar:
              self.functions = functions
  
          self.opts["minion_id"] = minion_id
@@ -193,10 +212,10 @@ index 0b532aca5ed..599a236b17e 100644
 +        self.matchers = salt.loader.matchers(self.opts, pillar=self.pillar_data)
 +        if hasattr(self.matchers, "pack"):
 +            self.matchers.pack["__pillar__"] = self.pillar_data
-         self.rend = salt.loader.render(self.opts, self.functions)
-         ext_pillar_opts = copy.deepcopy(self.opts)
-         # Keep the incoming opts ID intact, ie, the master id
-@@ -883,7 +891,7 @@ class Pillar:
+         self.rend = salt.loader.render(
+             self.opts, self.functions, self.client, file_client=self.client
+         )
+@@ -899,7 +907,7 @@ class Pillar:
          """
          matches = {}
          if reload:
@@ -205,14 +224,19 @@ index 0b532aca5ed..599a236b17e 100644
          for saltenv, body in top.items():
              if self.opts["pillarenv"]:
                  if saltenv != self.opts["pillarenv"]:
-@@ -1254,12 +1262,13 @@ class Pillar:
+@@ -1284,12 +1292,17 @@ class Pillar:
          top, top_errors = self.get_top()
          if ext:
              if self.opts.get("ext_pillar_first", False):
 -                self.opts["pillar"], errors = self.ext_pillar(self.pillar_override)
+-                self.rend = salt.loader.render(self.opts, self.functions)
 +                pillar, errors = self.ext_pillar(self.pillar_override)
 +                self.pillar_data.update(pillar)
-                 self.rend = salt.loader.render(self.opts, self.functions)
++                self.rend = salt.loader.render(
++                    self.opts,
++                    self.functions,
++                    pillar=self.pillar_data,
++                )
                  matches = self.top_matches(top, reload=True)
                  pillar, errors = self.render_pillar(matches, errors=errors)
                  pillar = merge(
@@ -222,20 +246,20 @@ index 0b532aca5ed..599a236b17e 100644
                      self.merge_strategy,
                      self.opts.get("renderer", "yaml"),
 diff --git a/tests/pytests/unit/pillar/test_pillar.py b/tests/pytests/unit/pillar/test_pillar.py
-index 11eda34318b..f01f8cee2a2 100644
+index f24e4b61db9..0866198c186 100644
 --- a/tests/pytests/unit/pillar/test_pillar.py
 +++ b/tests/pytests/unit/pillar/test_pillar.py
-@@ -7,7 +7,7 @@ import salt.loader
+@@ -7,7 +7,7 @@ import pytest
+ import salt.loader
  import salt.pillar
  import salt.utils.cache
- from salt.utils.odict import OrderedDict
 -from tests.support.mock import MagicMock
 +from tests.support.mock import MagicMock, patch
  
  
  @pytest.mark.parametrize(
-@@ -175,3 +175,25 @@ def test_remote_pillar_timeout(temp_salt_minion, tmp_path):
-     pillar.channel.crypted_transfer_decode_dictentry = mock
+@@ -260,3 +260,25 @@ def test_remote_pillar_timeout(temp_salt_minion, tmp_path):
+     msg = r"^Pillar timed out after \d{1,4} seconds$"
      with pytest.raises(salt.exceptions.SaltClientError):
          pillar.compile_pillar()
 +
@@ -260,18 +284,84 @@ index 11eda34318b..f01f8cee2a2 100644
 +    # The loader pack should contain the merged SSH pillar
 +    assert pillar.functions.pack["__pillar__"]["ssh_key"] == "ssh_value"
 +    assert pillar.functions["pillar.get"]("ssh_key") == "ssh_value"
-diff --git a/tests/unit/test_pillar.py b/tests/unit/test_pillar.py
-index b71c0e9a371..67102eb2535 100644
---- a/tests/unit/test_pillar.py
-+++ b/tests/unit/test_pillar.py
-@@ -89,6 +89,7 @@ class PillarTestCase(TestCase):
-             "renderer_blacklist": [],
-             "renderer_whitelist": [],
-             "state_top": "",
-+            "pillar": {},
-             "pillar_roots": {"dev": [], "base": []},
-             "file_roots": {"dev": [], "base": []},
-             "extension_modules": "",
+diff --git a/tests/pytests/unit/test_pillar.py b/tests/pytests/unit/test_pillar.py
+index 8938dbf8e86..68f0eebede7 100644
+--- a/tests/pytests/unit/test_pillar.py
++++ b/tests/pytests/unit/test_pillar.py
+@@ -65,6 +65,8 @@ base:
+   'phase:alpha':
+     - match: pillar
+     - generic
++  '*':
++    - rendr_condition
+ """
+     top_file.write(salt.utils.stringutils.to_bytes(s))
+     top_file.flush()
+@@ -76,9 +78,19 @@ generic:
+ """
+     )
+     generic_file.flush()
++    rendr_condition_file = tempfile.NamedTemporaryFile(dir=str(tmp_path), delete=False)
++    rendr_condition_file.write(
++        b"""
++{%- if pillar.get("phase") == "alpha" %}
++after_ext: True
++{%- endif %}
++"""
++    )
++    rendr_condition_file.flush()
+     return {
+         "top": {"path": "", "dest": top_file.name},
+         "generic": {"path": "", "dest": generic_file.name},
++        "rendr_condition": {"path": "", "dest": rendr_condition_file.name},
+     }
+ 
+ 
+@@ -262,6 +274,7 @@ def test_ext_pillar_no_extra_minion_data_val_dict():
+         "renderer_blacklist": [],
+         "renderer_whitelist": [],
+         "state_top": "",
++        "pillar": {},
+         "pillar_roots": {"dev": [], "base": []},
+         "file_roots": {"dev": [], "base": []},
+         "extension_modules": "",
+@@ -508,7 +521,7 @@ def test_ext_pillar_first(tmp_path):
+     """
+     opts = {
+         "optimization_order": [0, 1, 2],
+-        "renderer": "yaml",
++        "renderer": "yaml_jinja",
+         "renderer_blacklist": [],
+         "renderer_whitelist": [],
+         "state_top": "",
+@@ -534,7 +547,14 @@ def test_ext_pillar_first(tmp_path):
+     )
+     fc_mock = MockFileclient(
+         cache_file=sls_files["top"]["dest"],
+-        list_states=["top", "ssh", "ssh.minion", "generic", "generic.minion"],
++        list_states=[
++            "top",
++            "ssh",
++            "ssh.minion",
++            "generic",
++            "generic.minion",
++            "rendr_condition",
++        ],
+         get_state=sls_files,
+     )
+     with patch.object(
+@@ -549,7 +569,10 @@ def test_ext_pillar_first(tmp_path):
+         ),
+     ):
+         pillar = salt.pillar.Pillar(opts, grains, "mocked-minion", "base")
+-        assert pillar.compile_pillar()["generic"]["key1"] == "value1"
++        compiled_pillar = pillar.compile_pillar()
++        assert "_errors" not in compiled_pillar
++        assert compiled_pillar["generic"]["key1"] == "value1"
++        assert compiled_pillar["after_ext"] is True
+ 
+ 
+ @patch("salt.fileclient.Client.list_states")
 -- 
-2.55.0
+2.56.1
 

@@ -1,4 +1,4 @@
-From c30729e034e0f0291d6748806a30874f55c7560c Mon Sep 17 00:00:00 2001
+From c09c91bee84da55dd25376a07d978364786e6b3b Mon Sep 17 00:00:00 2001
 From: Flex Liu <fliu@suse.com>
 Date: Mon, 10 Mar 2025 19:59:46 +0800
 Subject: [PATCH] Remove deprecated code from x509.certificate_managed
@@ -9,10 +9,10 @@ Subject: [PATCH] Remove deprecated code from x509.certificate_managed
  1 file changed, 1 insertion(+), 64 deletions(-)
 
 diff --git a/salt/states/x509.py b/salt/states/x509.py
-index f9cbec87f9..788e827192 100644
+index 3abaafc4eb6..63cab8c522b 100644
 --- a/salt/states/x509.py
 +++ b/salt/states/x509.py
-@@ -705,70 +705,7 @@ def certificate_managed(name, days_remaining=90, append_certs=None, **kwargs):
+@@ -706,70 +706,7 @@ def certificate_managed(name, days_remaining=90, append_certs=None, **kwargs):
              "Old": invalid_reason,
              "New": "Certificate will be valid and up to date",
          }
@@ -85,5 +85,5 @@ index f9cbec87f9..788e827192 100644
      contents = __salt__["x509.create_certificate"](text=True, **kwargs)
      # Check the module actually returned a cert and not an error message as a string
 -- 
-2.48.1
+2.56.1
 

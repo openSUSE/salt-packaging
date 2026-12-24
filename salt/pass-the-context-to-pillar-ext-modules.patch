@@ -1,4 +1,4 @@
-From bd671b53de8933732e2108624d7dfb6f9b183f38 Mon Sep 17 00:00:00 2001
+From 82546a7a4234d8b2b1043edf8826e4a439bf4e67 Mon Sep 17 00:00:00 2001
 From: Victor Zhestkov <Victor.Zhestkov@suse.com>
 Date: Fri, 28 Oct 2022 13:20:13 +0300
 Subject: [PATCH] Pass the context to pillar ext modules
@@ -10,15 +10,15 @@ Subject: [PATCH] Pass the context to pillar ext modules
 * Align the test and pillar to prevent failing test
 ---
  salt/master.py                    |  7 ++-
- salt/pillar/__init__.py           | 16 +++++-
- tests/pytests/unit/test_master.py | 91 ++++++++++++++++++++++++++++++-
- 3 files changed, 108 insertions(+), 6 deletions(-)
+ salt/pillar/__init__.py           | 16 ++++--
+ tests/pytests/unit/test_master.py | 89 +++++++++++++++++++++++++++++++
+ 3 files changed, 107 insertions(+), 5 deletions(-)
 
 diff --git a/salt/master.py b/salt/master.py
-index a0552fa232..da1eb8cef5 100644
+index 24b00f2e692..1b32ef7ee28 100644
 --- a/salt/master.py
 +++ b/salt/master.py
-@@ -964,6 +964,7 @@ class MWorker(salt.utils.process.SignalHandlingProcess):
+@@ -1024,6 +1024,7 @@ class MWorker(salt.utils.process.SignalHandlingProcess):
          self.k_mtime = 0
          self.stats = collections.defaultdict(lambda: {"mean": 0, "runs": 0})
          self.stat_clock = time.time()
@@ -26,16 +26,16 @@ index a0552fa232..da1eb8cef5 100644
  
      # We need __setstate__ and __getstate__ to also pickle 'SMaster.secrets'.
      # Otherwise, 'SMaster.secrets' won't be copied over to the spawned process
-@@ -1151,7 +1152,7 @@ class MWorker(salt.utils.process.SignalHandlingProcess):
+@@ -1210,7 +1211,7 @@ class MWorker(salt.utils.process.SignalHandlingProcess):
              self.key,
          )
          self.clear_funcs.connect()
 -        self.aes_funcs = AESFuncs(self.opts)
 +        self.aes_funcs = AESFuncs(self.opts, context=self.context)
-         salt.utils.crypt.reinit_crypto()
          self.__bind()
  
-@@ -1214,7 +1215,7 @@ class AESFuncs(TransportMethods):
+ 
+@@ -1271,7 +1272,7 @@ class AESFuncs(TransportMethods):
          "_file_envs",
      )
  
@@ -44,15 +44,15 @@ index a0552fa232..da1eb8cef5 100644
          """
          Create a new AESFuncs
  
-@@ -1224,6 +1225,7 @@ class AESFuncs(TransportMethods):
-         :returns: Instance for handling AES operations
-         """
-         self.opts = opts
+@@ -1288,6 +1289,7 @@ class AESFuncs(TransportMethods):
+         self.fs_ = None
+         self.masterapi = None
+         self.cache = None
 +        self.context = context
          self.event = salt.utils.event.get_master_event(
              self.opts, self.opts["sock_dir"], listen=False
          )
-@@ -1611,6 +1613,7 @@ class AESFuncs(TransportMethods):
+@@ -1636,6 +1638,7 @@ class AESFuncs(TransportMethods):
              pillarenv=load.get("pillarenv"),
              extra_minion_data=load.get("extra_minion_data"),
              clean_cache=load.get("clean_cache"),
@@ -61,7 +61,7 @@ index a0552fa232..da1eb8cef5 100644
          data = pillar.compile_pillar()
          self.fs_.update_opts()
 diff --git a/salt/pillar/__init__.py b/salt/pillar/__init__.py
-index 5a3f5388b4..0dfab4cc57 100644
+index ff139273f68..ff4ec8b94be 100644
 --- a/salt/pillar/__init__.py
 +++ b/salt/pillar/__init__.py
 @@ -46,6 +46,7 @@ def get_pillar(
@@ -88,7 +88,7 @@ index 5a3f5388b4..0dfab4cc57 100644
      )
  
  
-@@ -281,7 +284,7 @@ class AsyncRemotePillar(RemotePillarMixin):
+@@ -288,7 +291,7 @@ class AsyncRemotePillar(RemotePillarMixin):
          raise salt.ext.tornado.gen.Return(ret_pillar)
  
      def destroy(self):
@@ -97,7 +97,7 @@ index 5a3f5388b4..0dfab4cc57 100644
              return
  
          self._closing = True
-@@ -310,6 +313,7 @@ class RemotePillar(RemotePillarMixin):
+@@ -317,6 +320,7 @@ class RemotePillar(RemotePillarMixin):
          pillar_override=None,
          pillarenv=None,
          extra_minion_data=None,
@@ -105,7 +105,7 @@ index 5a3f5388b4..0dfab4cc57 100644
      ):
          self.opts = opts
          self.opts["saltenv"] = saltenv
-@@ -334,6 +338,7 @@ class RemotePillar(RemotePillarMixin):
+@@ -341,6 +345,7 @@ class RemotePillar(RemotePillarMixin):
              merge_lists=True,
          )
          self._closing = False
@@ -113,7 +113,7 @@ index 5a3f5388b4..0dfab4cc57 100644
  
      def compile_pillar(self):
          """
-@@ -407,6 +412,7 @@ class PillarCache:
+@@ -420,6 +425,7 @@ class PillarCache:
          pillarenv=None,
          extra_minion_data=None,
          clean_cache=False,
@@ -121,7 +121,7 @@ index 5a3f5388b4..0dfab4cc57 100644
      ):
          # Yes, we need all of these because we need to route to the Pillar object
          # if we have no cache. This is another refactor target.
-@@ -434,6 +440,8 @@ class PillarCache:
+@@ -447,6 +453,8 @@ class PillarCache:
              minion_cache_path=self._minion_cache_path(minion_id),
          )
  
@@ -130,15 +130,15 @@ index 5a3f5388b4..0dfab4cc57 100644
      def _minion_cache_path(self, minion_id):
          """
          Return the path to the cache file for the minion.
-@@ -458,6 +466,7 @@ class PillarCache:
-             pillar_override=self.pillar_override,
+@@ -471,6 +479,7 @@ class PillarCache:
+             pillar_override=None,
              pillarenv=self.pillarenv,
              extra_minion_data=self.extra_minion_data,
 +            context=self.context,
          )
          return fresh_pillar.compile_pillar()
  
-@@ -533,6 +542,7 @@ class Pillar:
+@@ -546,6 +555,7 @@ class Pillar:
          pillar_override=None,
          pillarenv=None,
          extra_minion_data=None,
@@ -146,7 +146,7 @@ index 5a3f5388b4..0dfab4cc57 100644
      ):
          self.minion_id = minion_id
          self.ext = ext
-@@ -571,7 +581,7 @@ class Pillar:
+@@ -600,7 +610,7 @@ class Pillar:
          if opts.get("pillar_source_merging_strategy"):
              self.merge_strategy = opts["pillar_source_merging_strategy"]
  
@@ -155,7 +155,7 @@ index 5a3f5388b4..0dfab4cc57 100644
          self.ignored_pillars = {}
          self.pillar_override = pillar_override or {}
          if not isinstance(self.pillar_override, dict):
-@@ -1338,7 +1348,7 @@ class Pillar:
+@@ -1393,7 +1403,7 @@ class Pillar:
          """
          This method exist in order to be API compatible with RemotePillar
          """
@@ -163,24 +163,15 @@ index 5a3f5388b4..0dfab4cc57 100644
 +        if hasattr(self, "_closing") and self._closing:
              return
          self._closing = True
- 
+         if self.client:
 diff --git a/tests/pytests/unit/test_master.py b/tests/pytests/unit/test_master.py
-index cd11d217c7..98c796912a 100644
+index 11ab15181be..9be8e4e1558 100644
 --- a/tests/pytests/unit/test_master.py
 +++ b/tests/pytests/unit/test_master.py
-@@ -4,7 +4,7 @@ import pytest
- 
- import salt.master
- import salt.utils.platform
--from tests.support.mock import patch
-+from tests.support.mock import MagicMock, patch
- 
- 
- @pytest.fixture
-@@ -160,3 +160,92 @@ def test_when_syndic_return_processes_load_then_correct_values_should_be_returne
-     with patch.object(encrypted_requests, "_return", autospec=True) as fake_return:
-         encrypted_requests._syndic_return(payload)
-         fake_return.assert_called_with(expected_return)
+@@ -752,3 +752,92 @@ def test_local_client_pub_handles_str_payload(tmp_path):
+     ):
+         with pytest.raises(PublishError):
+             client.pub("test_minion", "test.ping", tgt_type="glob", timeout=5)
 +
 +
 +def test_mworker_pass_context():
@@ -271,6 +262,5 @@ index cd11d217c7..98c796912a 100644
 +                == test_context
 +            )
 -- 
-2.39.2
-
+2.56.1
 

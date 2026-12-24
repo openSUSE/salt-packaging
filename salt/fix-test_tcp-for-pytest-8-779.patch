@@ -1,4 +1,4 @@
-From 4d431545a6722c7312b1c09ebbc855d25ebb0ed2 Mon Sep 17 00:00:00 2001
+From 9597aa5ade2afeb9eb15042671bfb46263142ab5 Mon Sep 17 00:00:00 2001
 From: Marek Czernek <marek.czernek@suse.com>
 Date: Thu, 3 Sep 2026 16:12:24 +0200
 Subject: [PATCH] Fix test_tcp for pytest >=8 (#779)
@@ -8,7 +8,7 @@ Subject: [PATCH] Fix test_tcp for pytest >=8 (#779)
  1 file changed, 5 insertions(+), 2 deletions(-)
 
 diff --git a/tests/unit/transport/test_tcp.py b/tests/unit/transport/test_tcp.py
-index 934a040093..d640a1570d 100644
+index 603f54d677c..faeb9449ae2 100644
 --- a/tests/unit/transport/test_tcp.py
 +++ b/tests/unit/transport/test_tcp.py
 @@ -17,7 +17,7 @@ import tornado.gen
@@ -37,5 +37,5 @@ index 934a040093..d640a1570d 100644
      def setUpClass(cls):
          ret_port = ports.get_unused_localhost_port()
 -- 
-2.55.0
+2.56.1
 

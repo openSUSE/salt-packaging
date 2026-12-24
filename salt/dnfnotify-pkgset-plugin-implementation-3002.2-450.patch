@@ -1,7 +1,8 @@
-From c2a35c0c0aac093d0cc35181c1fda0162e22ac4c Mon Sep 17 00:00:00 2001
+From 0927460a1fa22520ed3ad7376460e7aaf1d32e61 Mon Sep 17 00:00:00 2001
 From: Victor Zhestkov <35733135+vzhestkov@users.noreply.github.com>
 Date: Mon, 8 Nov 2021 18:09:53 +0300
-Subject: [PATCH] dnfnotify pkgset plugin implementation - 3002.2 (#450)
+Subject: [PATCH] dnfnotify pkgset plugin implementation - 3002.2
+ (#450)
 
 * dnfnotify pkgset plugin implementation
 
@@ -25,7 +26,7 @@ Subject: [PATCH] dnfnotify pkgset plugin implementation - 3002.2 (#450)
 
 diff --git a/scripts/suse/dnf/plugins/README.md b/scripts/suse/dnf/plugins/README.md
 new file mode 100644
-index 0000000000..b19428608e
+index 00000000000..b19428608e0
 --- /dev/null
 +++ b/scripts/suse/dnf/plugins/README.md
 @@ -0,0 +1,21 @@
@@ -52,7 +53,7 @@ index 0000000000..b19428608e
 +Mode:  644
 diff --git a/scripts/suse/dnf/plugins/dnfnotify.conf b/scripts/suse/dnf/plugins/dnfnotify.conf
 new file mode 100644
-index 0000000000..e7002aa3e9
+index 00000000000..e7002aa3e95
 --- /dev/null
 +++ b/scripts/suse/dnf/plugins/dnfnotify.conf
 @@ -0,0 +1,2 @@
@@ -60,7 +61,7 @@ index 0000000000..e7002aa3e9
 +enabled = 1
 diff --git a/scripts/suse/dnf/plugins/dnfnotify.py b/scripts/suse/dnf/plugins/dnfnotify.py
 new file mode 100644
-index 0000000000..6e9df85f71
+index 00000000000..6e9df85f716
 --- /dev/null
 +++ b/scripts/suse/dnf/plugins/dnfnotify.py
 @@ -0,0 +1,60 @@
@@ -125,6 +126,5 @@ index 0000000000..6e9df85f71
 +                digest.update(buff)
 +        return digest.hexdigest()
 -- 
-2.39.2
-
+2.56.1
 

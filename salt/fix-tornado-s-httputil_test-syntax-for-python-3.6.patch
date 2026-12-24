@@ -1,4 +1,4 @@
-From f5ac4c6f38cf9db39a8fbd31a101f155de40f37c Mon Sep 17 00:00:00 2001
+From ddca36a16709840d9bedf5fcf9b33710d1fdcb67 Mon Sep 17 00:00:00 2001
 From: Alexander Graul <agraul@suse.com>
 Date: Fri, 16 Jan 2026 17:34:18 +0100
 Subject: [PATCH] Fix tornado's httputil_test syntax for Python 3.6
@@ -8,7 +8,7 @@ Subject: [PATCH] Fix tornado's httputil_test syntax for Python 3.6
  1 file changed, 1 insertion(+), 1 deletion(-)
 
 diff --git a/salt/ext/tornado/test/httputil_test.py b/salt/ext/tornado/test/httputil_test.py
-index bdbfaa2b6a..cacd31aa05 100644
+index bdbfaa2b6ab..cacd31aa054 100644
 --- a/salt/ext/tornado/test/httputil_test.py
 +++ b/salt/ext/tornado/test/httputil_test.py
 @@ -266,7 +266,7 @@ Foo
@@ -21,5 +21,5 @@ index bdbfaa2b6a..cacd31aa05 100644
  
  class HTTPHeadersTest(unittest.TestCase):
 -- 
-2.52.0
+2.56.1
 

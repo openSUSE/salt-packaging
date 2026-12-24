@@ -1,4 +1,4 @@
-From 609a9fb9c0a66fa57b02f03267bbaa00bd624f20 Mon Sep 17 00:00:00 2001
+From f8352ef3f50fad319660dfae79174c15b814b336 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Pablo=20Su=C3=A1rez=20Hern=C3=A1ndez?=
  <psuarezhernandez@suse.com>
 Date: Wed, 22 Jan 2025 13:01:39 +0000
@@ -9,24 +9,15 @@ Subject: [PATCH] Fix virtual grains for VMs running on Nutanix AHV
 
 * Add changelog
 ---
- changelog/67180.fixed.md               |   1 +
  salt/grains/core.py                    |  14 ++
  tests/pytests/unit/grains/test_core.py | 184 +++++++++++++++++++++++++
- 3 files changed, 199 insertions(+)
- create mode 100644 changelog/67180.fixed.md
+ 2 files changed, 198 insertions(+)
 
-diff --git a/changelog/67180.fixed.md b/changelog/67180.fixed.md
-new file mode 100644
-index 0000000000..bcdc0e9360
---- /dev/null
-+++ b/changelog/67180.fixed.md
-@@ -0,0 +1 @@
-+Fix virtual grains for VMs running on Nutanix AHV
 diff --git a/salt/grains/core.py b/salt/grains/core.py
-index 98bbd3868e..84d5b179dd 100644
+index 7cfbe21b9ef..e0d521978a2 100644
 --- a/salt/grains/core.py
 +++ b/salt/grains/core.py
-@@ -768,6 +768,9 @@ def _windows_virtual(osdata):
+@@ -792,6 +792,9 @@ def _windows_virtual(osdata):
      # Manufacturer: Parallels Software International Inc.
      elif "Parallels" in manufacturer:
          grains["virtual"] = "Parallels"
@@ -34,9 +25,9 @@ index 98bbd3868e..84d5b179dd 100644
 +        grains["virtual"] = "kvm"
 +        grains["virtual_subtype"] = "Nutanix AHV"
      # Apache CloudStack
-     elif "CloudStack KVM Hypervisor" in productname:
+     elif "CloudStack KVM Hypervisor" in product_name:
          grains["virtual"] = "kvm"
-@@ -927,6 +930,10 @@ def _virtual(osdata):
+@@ -963,6 +966,10 @@ def _virtual(osdata):
                  elif "parallels" in line:
                      grains["virtual"] = "Parallels"
                      break
@@ -47,7 +38,7 @@ index 98bbd3868e..84d5b179dd 100644
                  elif "hyperv" in line:
                      grains["virtual"] = "HyperV"
                      break
-@@ -978,6 +985,9 @@ def _virtual(osdata):
+@@ -1014,6 +1021,9 @@ def _virtual(osdata):
                  grains["virtual"] = "Parallels"
              elif "Manufacturer: Google" in output:
                  grains["virtual"] = "kvm"
@@ -57,7 +48,7 @@ index 98bbd3868e..84d5b179dd 100644
              # Proxmox KVM
              elif "Vendor: SeaBIOS" in output:
                  grains["virtual"] = "kvm"
-@@ -1234,6 +1244,7 @@ def _virtual(osdata):
+@@ -1270,6 +1280,7 @@ def _virtual(osdata):
          grains["virtual"] = "virtual"
  
      # Try to detect if the instance is running on Amazon EC2
@@ -65,7 +56,7 @@ index 98bbd3868e..84d5b179dd 100644
      if grains["virtual"] in ("qemu", "kvm", "xen", "amazon"):
          dmidecode = salt.utils.path.which("dmidecode")
          if dmidecode:
-@@ -1253,6 +1264,9 @@ def _virtual(osdata):
+@@ -1289,6 +1300,9 @@ def _virtual(osdata):
              elif re.match(r".*Version: [^\r\n]+\.amazon.*", output, flags=re.DOTALL):
                  grains["virtual_subtype"] = "Amazon EC2"
  
@@ -76,21 +67,21 @@ index 98bbd3868e..84d5b179dd 100644
          log.info(
              "Although '%s' was found in path, the current user "
 diff --git a/tests/pytests/unit/grains/test_core.py b/tests/pytests/unit/grains/test_core.py
-index b64b8c4bf8..3d2beaa2c9 100644
+index 831a11afda5..c56043d2d67 100644
 --- a/tests/pytests/unit/grains/test_core.py
 +++ b/tests/pytests/unit/grains/test_core.py
-@@ -2770,6 +2770,10 @@ def test_virtual_has_virtual_grain():
-             {"kernel": "Windows", "manufacturer": "Parallels Software"},
-             {"virtual": "Parallels"},
+@@ -3094,6 +3094,10 @@ def test__windows_platform_data():
+             {"kernel": "Windows", "manufacturer": None, "productname": None},
+             {"virtual": "physical"},
          ),
 +        (
 +            {"kernel": "Windows", "manufacturer": "Nutanix", "product_name": "AHV"},
 +            {"virtual": "kvm", "virtual_subtype": "Nutanix AHV"},
 +        ),
-     ],
- )
- def test__windows_virtual(osdata, expected):
-@@ -3453,6 +3457,186 @@ def test_virtual_linux_proc_files_with_non_utf8_chars():
+         (
+             {"kernel": "Windows", "productname": "CloudStack KVM Hypervisor"},
+             {"virtual": "kvm", "virtual_subtype": "cloudstack"},
+@@ -3890,6 +3894,186 @@ def test_virtual_linux_proc_files_with_non_utf8_chars():
              assert virt_grains == {"virtual": "physical"}
  
  
@@ -278,5 +269,5 @@ index b64b8c4bf8..3d2beaa2c9 100644
  def test_virtual_set_virtual_ec2():
      osdata = {}
 -- 
-2.47.0
+2.56.1
 

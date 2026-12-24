@@ -1,4 +1,4 @@
-From 325506774381cc8edadee9b2f43fd6733d4f9edb Mon Sep 17 00:00:00 2001
+From da3b5c7f8d279a6ed0a6ae9b795384d27e9cb009 Mon Sep 17 00:00:00 2001
 From: Georg <georg@lysergic.dev>
 Date: Fri, 21 Feb 2025 12:40:45 +0000
 Subject: [PATCH] Repair virt_query outputter (#655)
@@ -30,22 +30,13 @@ Signed-off-by: Georg Pfuetzenreuter <mail@georg-pfuetzenreuter.net>
 
 Co-authored-by: Pablo Suárez Hernández <psuarezhernandez@suse.com>
 ---
- changelog/65841.fixed.md                     |   1 +
  salt/output/virt_query.py                    |  64 +++----
  tests/pytests/unit/output/test_virt_query.py | 176 +++++++++++++++++++
- 3 files changed, 210 insertions(+), 31 deletions(-)
- create mode 100644 changelog/65841.fixed.md
+ 2 files changed, 209 insertions(+), 31 deletions(-)
  create mode 100644 tests/pytests/unit/output/test_virt_query.py
 
-diff --git a/changelog/65841.fixed.md b/changelog/65841.fixed.md
-new file mode 100644
-index 0000000000..7fb6336ea1
---- /dev/null
-+++ b/changelog/65841.fixed.md
-@@ -0,0 +1 @@
-+Restore functionality of virt_query outputter and add support for block devices.
 diff --git a/salt/output/virt_query.py b/salt/output/virt_query.py
-index d20e6357e6..0f989fedfa 100644
+index 935b9d213d7..0f989fedfa7 100644
 --- a/salt/output/virt_query.py
 +++ b/salt/output/virt_query.py
 @@ -12,35 +12,37 @@ def output(data, **kwargs):  # pylint: disable=unused-argument
@@ -53,9 +44,9 @@ index d20e6357e6..0f989fedfa 100644
      """
      out = ""
 -    for id_ in data["data"]:
--        out += "{}\n".format(id_)
+-        out += f"{id_}\n"
 -        for vm_ in data["data"][id_]["vm_info"]:
--            out += "  {}\n".format(vm_)
+-            out += f"  {vm_}\n"
 -            vm_data = data[id_]["vm_info"][vm_]
 -            if "cpu" in vm_data:
 -                out += "    CPU: {}\n".format(vm_data["cpu"])
@@ -70,13 +61,13 @@ index d20e6357e6..0f989fedfa 100644
 -                    )
 -            if "disks" in vm_data:
 -                for disk, d_data in vm_data["disks"].items():
--                    out += "    Disk - {}:\n".format(disk)
+-                    out += f"    Disk - {disk}:\n"
 -                    out += "      Size: {}\n".format(d_data["disk size"])
 -                    out += "      File: {}\n".format(d_data["file"])
 -                    out += "      File Format: {}\n".format(d_data["file format"])
 -            if "nics" in vm_data:
 -                for mac in vm_data["nics"]:
--                    out += "    Nic - {}:\n".format(mac)
+-                    out += f"    Nic - {mac}:\n"
 -                    out += "      Source: {}\n".format(
 -                        vm_data["nics"][mac]["source"][
 -                            next(iter(vm_data["nics"][mac]["source"].keys()))
@@ -119,7 +110,7 @@ index d20e6357e6..0f989fedfa 100644
      return out
 diff --git a/tests/pytests/unit/output/test_virt_query.py b/tests/pytests/unit/output/test_virt_query.py
 new file mode 100644
-index 0000000000..3f8814ee26
+index 00000000000..3f8814ee266
 --- /dev/null
 +++ b/tests/pytests/unit/output/test_virt_query.py
 @@ -0,0 +1,176 @@
@@ -300,5 +291,5 @@ index 0000000000..3f8814ee26
 +"""
 +    assert expected == ret
 -- 
-2.48.1
+2.56.1
 
