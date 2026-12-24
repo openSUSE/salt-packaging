@@ -93,10 +93,10 @@ Summary:        A parallel remote execution system
 License:        Apache-2.0
 Group:          System/Management
 URL:            https://saltproject.io/
-Source:         v%{version}.tar.gz
+Source:         salt-%{version}.tar.gz
 Source1:        README.SUSE
 Source2:        salt-tmpfiles.d
-Source3:        html.tar.bz2
+Source3:        salt-%{version}-docs-html.tar.xz
 Source4:        update-documentation.sh
 Source5:        travis.yml
 Source6:        transactional_update.conf
@@ -1104,11 +1104,10 @@ Collection of unit, functional, and integration tests for %{name}.
 %endif
 
 %prep
-%setup -q -n salt-%{version}-suse
+%autosetup -p1 -n salt-%{version}
 cp %{S:1} .
 cp %{S:5} ./.travis.yml
 cp %{S:6} .
-%autopatch -p1
 
 %build
 %if "%{flavor}" != "testsuite"
@@ -1126,8 +1125,8 @@ mv build _build.%{$python_bin_suffix}
 
 %if %{with docs} && %{without builddocs}
 # extract docs from the tarball
-mkdir -p doc/_build
-pushd doc/_build/
+mkdir -p doc/_build/html
+pushd doc/_build/html
 tar xfv %{S:3}
 popd
 %endif
@@ -1700,7 +1699,6 @@ rm -f %{_localstatedir}/cache/salt/minion/thin/version
 %{_mandir}/man1/salt-cp.1.gz
 %{_mandir}/man1/salt-key.1.gz
 %{_mandir}/man1/salt-run.1.gz
-%{_mandir}/man7/salt.7.gz
 %if 0%{?suse_version} <= 1500
 %config(noreplace) %{_sysconfdir}/sysconfig/SuSEfirewall2.d/services/salt
 %endif

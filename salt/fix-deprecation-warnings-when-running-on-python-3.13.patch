@@ -74,8 +74,7 @@ Fix broken pkg.info_installed after moving to salt.utils.timeutil
  tests/pytests/unit/test_fileserver.py         |  3 +-
  tests/pytests/unit/utils/test_tarfileutil.py  | 65 +++++++++++++++++++
  tests/unit/modules/test_x509.py               |  7 +-
- tools/changelog.py                            |  2 +-
- 49 files changed, 364 insertions(+), 129 deletions(-)
+ 49 files changed, 363 insertions(+), 128 deletions(-)
  create mode 100644 salt/utils/tarfileutil.py
  create mode 100644 tests/pytests/unit/utils/test_tarfileutil.py
 
@@ -1726,19 +1725,6 @@ index a5c44f0ed2b..9f7c67b59d0 100644
          # And set the UTC timezone to the naive datetime resulting from parsing
          not_before = not_before.replace(tzinfo=M2Crypto.ASN1.UTC)
          not_before_str = datetime.datetime.strftime(not_before, fmt)
-diff --git a/tools/changelog.py b/tools/changelog.py
-index f973947f2b6..b9a1deebbf8 100644
---- a/tools/changelog.py
-+++ b/tools/changelog.py
-@@ -168,7 +168,7 @@ def update_deb(ctx: Context, salt_version: Version, draft: bool = False):
-         salt_version = _get_salt_version(ctx)
-     changes = _get_pkg_changelog_contents(ctx, salt_version)
-     formated = "\n".join([f"  {_.replace('-', '*', 1)}" for _ in changes.split("\n")])
--    dt = datetime.datetime.utcnow()
-+    dt = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
-     date = dt.strftime("%a, %d %b %Y %H:%M:%S +0000")
-     tmpchanges = "pkg/rpm/salt.spec.1"
-     debian_changelog_path = "pkg/debian/changelog"
 -- 
 2.56.1
 
